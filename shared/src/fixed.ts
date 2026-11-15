@@ -80,7 +80,7 @@ export function costFixedMeals(
         customs.set(key, custom);
         continue;
       }
-      const perPerson = toBaseUnitQty(ing.qty, ing.unit, catalog.baseUnit);
+      const perPerson = toBaseUnitQty(ing.qty, ing.unit, catalog.baseUnit, catalog.eachCount);
       if (!Number.isFinite(perPerson)) {
         warn(`${meal.id}|${ing.name}|unit`, `Fixed meal "${meal.name}" measures "${ing.name}" in ${ing.unit}, which cannot be converted to ${catalog.baseUnit}. Change the unit.`);
         continue;

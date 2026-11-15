@@ -8,8 +8,9 @@ export type InputUnit = 'g' | 'kg' | 'ml' | 'l' | 'each';
  * Convert a quantity into an ingredient's base unit (kg, l or each).
  * Returns NaN when the units cannot be converted, such as ml into kg or g into each.
  */
-export function toBaseUnitQty(qty: number, unit: InputUnit, baseUnit: BaseUnit): number {
-  if (baseUnit === 'each') return unit === 'each' ? qty : NaN;
+export function toBaseUnitQty(qty: number, unit: InputUnit, baseUnit: BaseUnit, eachCount?: number): number {
+  // A typed "each" is one piece. For a pack of pieces (eggs: a carton of 12) that is a share of the pack.
+  if (baseUnit === 'each') return unit === 'each' ? (eachCount && eachCount > 1 ? qty / eachCount : qty) : NaN;
   if (unit === 'each') return NaN;
   return toBaseQty({ qty, unit: unit as SizeUnit }, baseUnit);
 }

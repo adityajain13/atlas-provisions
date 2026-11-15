@@ -174,7 +174,7 @@ export type PriceSource = 'week' | 'overlap' | 'current';
  * The version of the way a plan's shopping list is built (units, packs, store choice). A plan saved with an older
  * version, or with none, has its list rebuilt from its meals the next time it is read (current and later weeks only).
  */
-export const LIST_VERSION = 2;
+export const LIST_VERSION = 3; // 3: fixed-meal "each" amounts of packs of pieces (eggs) count pieces, not cartons
 
 export interface MealPlan {
   weekOf: string;

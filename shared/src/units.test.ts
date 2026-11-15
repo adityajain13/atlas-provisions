@@ -14,3 +14,11 @@ describe('defaultInputUnit', () => {
     expect(toBaseUnitQty(2, defaultInputUnit('each'), 'each')).toBe(2);
   });
 });
+
+describe('toBaseUnitQty for packs of pieces', () => {
+  it('reads a typed each as one piece of the pack', () => {
+    expect(toBaseUnitQty(2, 'each', 'each', 12)).toBeCloseTo(2 / 12, 9);
+    expect(toBaseUnitQty(3, 'each', 'each')).toBe(3);
+    expect(toBaseUnitQty(3, 'each', 'each', 1)).toBe(3);
+  });
+});

@@ -149,3 +149,15 @@ describe('costFixedMeals: ingredients not in the catalogue', () => {
     expect(r.customNeeds).toEqual([]);
   });
 });
+
+describe('costFixedMeals with packs of pieces', () => {
+  it('reads "2 each" of eggs as two eggs, not two cartons', () => {
+    // 2 eggs x 2 people x 2 breakfasts = 8 eggs = 2/3 of a carton: one carton.
+    const omelette: FixedMeal = { ...yogurtMeal, id: 'omelette', name: 'Omelette', ingredients: [{ name: 'Large eggs', qty: 2, unit: 'each' }] };
+    const eggPlacements: FixedPlacement[] = placements.map((p) => ({ ...p, id: p.id.replace('yogurt', 'omelette'), fixedMealId: 'omelette' }));
+    const r = costFixedMeals(eggPlacements, household([omelette]), [], [matched('eggs-large', 'No Frills', 4, 1)]);
+    expect(r.needs[0]).toMatchObject({ ingredientId: 'eggs-large', qty: expect.closeTo(8 / 12, 9) });
+    expect(r.listItems[0]).toMatchObject({ ingredientId: 'eggs-large', packs: 1 });
+    expect(r.cost).toBe(4);
+  });
+});
