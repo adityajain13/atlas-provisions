@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import {
   CheckBulkSchema,
+  LIST_VERSION,
   CheckPutSchema,
   HouseholdSchema,
   INGREDIENT_BY_ID,
@@ -94,6 +95,7 @@ import { enabledStores, notRunSummary, refreshWaitMinutes, runIngest, runSchedul
 import { attachPrep } from './planner/prep';
 import { runPlanner, type PlanProgress } from './planner/run';
 import { runSwap } from './planner/swap';
+import { rebuildList, type RelistContext } from './planner/relist';
 import { MAX_RECEIPT_IMAGE_CHARS, parseReceiptImage } from './receipts';
 import { authRoutes, type AuthEnv } from './auth';
 import { requireSession, type SessionVars } from './authMiddleware';
@@ -344,6 +346,53 @@ async function planWeek(env: Env, apiKey: string, householdId: string, request: 
   return plan;
 }
 
+/** What a saved week is priced and checked against now: the loads a swap makes, for the week's Sunday. */
+async function relistContext(env: Env, householdId: string, weekOf: string): Promise<RelistContext> {
+  const today = torontoDate();
+  const [deal, earlier, earlierStatuses, pantry, ratingRows, feedback] = await Promise.all([
+    loadDeals(env, householdId, weekOf),
+    plansBetween(env.DB, householdId, addDaysIso(weekOf, -21), weekOf),
+    loadStatusesBetween(env.DB, householdId, addDaysIso(weekOf, -21), weekOf),
+    loadPantry(env.DB, householdId),
+    loadRatings(env.DB, householdId, addDaysIso(today, -RATING_WINDOW_DAYS)),
+    planFeedback(env.DB, householdId, today),
+  ]);
+  return {
+    household: deal.household,
+    deals: deal.deals,
+    matched: deal.matched,
+    estimates: deal.estimates,
+    neverBuy: deal.neverBuy,
+    recentDinnerNames: recentDinnerNames(earlier, weekOf, 14, earlierStatuses),
+    pantry,
+    ratings: ratingSignals(ratingRows, deal.household.people, today),
+    feedback,
+    today,
+  };
+}
+
+/** Rebuilds a saved plan's list from its meals and saves it. The undo snapshot (previous) is left as it is. */
+async function relistSaved(env: Env, householdId: string, plan: MealPlan): Promise<MealPlan> {
+  const rebuilt = rebuildList(plan, await relistContext(env, householdId, plan.weekOf));
+  await savePlan(env.DB, householdId, rebuilt);
+  return rebuilt;
+}
+
+/**
+ * A saved plan whose list predates LIST_VERSION, for the current week or a later one, is rebuilt when it is read. Past
+ * weeks keep the list they were made with. A failed rebuild returns the stored plan, unchanged.
+ */
+async function healStoredList(env: Env, householdId: string, plan: MealPlan, now: Date): Promise<MealPlan> {
+  if ((plan.listVersion ?? 1) >= LIST_VERSION || plan.weekOf < planWeekOf(now)) return plan;
+  try {
+    return await relistSaved(env, householdId, plan);
+  } catch (e) {
+    // The error's name only: its message can carry the household's own item names.
+    console.error('List rebuild failed', e instanceof Error ? e.name : 'unknown error');
+    return plan;
+  }
+}
+
 app.get(`${API}/health`, (c) => c.json({ ok: true }));
 
 app.get(`${API}/household`, async (c) => {
@@ -553,6 +602,22 @@ app.post(`${API}/plan/:weekOf/undo`, async (c) => {
   if (!(await undoPlan(c.env.DB, householdId, weekOf))) return c.text('Nothing to undo for this week', 404);
   const plan = await loadPlan(c.env.DB, householdId, weekOf);
   return plan ? c.json(plan) : c.text('No plan for this week', 404);
+});
+
+// Rebuilds a saved week's shopping list from its meals now, with the current prices. No Claude call, no usage cap.
+// Only the current week and later: a past week keeps the prices it was made with.
+app.post(`${API}/plan/:weekOf/relist`, async (c) => {
+  const weekOf = c.req.param('weekOf');
+  if (!isSundayIso(weekOf)) return c.text('weekOf must be a Sunday (YYYY-MM-DD)', 400);
+  if (weekOf < planWeekOf(new Date())) return c.text('Past weeks keep their list', 400);
+  const householdId = c.get('householdId');
+  try {
+    const plan = await loadPlan(c.env.DB, householdId, weekOf);
+    if (!plan) return c.text('No plan for this week', 404);
+    return c.json(await relistSaved(c.env, householdId, plan));
+  } catch (e) {
+    return c.text(e instanceof Error ? e.message : 'Recalculating the list failed', 500);
+  }
 });
 
 // ---- Flyer import (milestone 4) ----
@@ -783,8 +848,9 @@ app.get(`${API}/plan/:weekOf`, async (c) => {
   const weekOf = c.req.param('weekOf');
   if (!isSundayIso(weekOf)) return c.text('weekOf must be a Sunday (YYYY-MM-DD)', 400);
   const householdId = c.get('householdId');
-  const plan = await loadPlan(c.env.DB, householdId, weekOf);
-  if (!plan) return c.text('No plan for this week', 404);
+  const stored = await loadPlan(c.env.DB, householdId, weekOf);
+  if (!stored) return c.text('No plan for this week', 404);
+  const plan = await healStoredList(c.env, householdId, stored, new Date());
   return c.json({ ...plan, statuses: await loadWeekStatuses(c.env.DB, householdId, weekOf) });
 });
 

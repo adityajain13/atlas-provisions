@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { type MealPlan } from '@provisions/shared';
-import { errorMessage, getPlan } from '../api';
+import { errorMessage, getPlan, relistPlan } from '../api';
 import { Header } from '../components/Header';
 import { NoPlan } from '../components/NoPlan';
 import { Page } from '../components/Page';
-import { SaveStatus, useSaveScope } from '../components/SaveStatus';
+import { SaveStatus, useSaveScope, useSaveStatus } from '../components/SaveStatus';
 import WeekSwitcher from '../components/WeekSwitcher';
 import { useViewedWeek, viewWindow } from '../lib/week';
 import { eyebrow } from '../components/ui';
@@ -40,6 +40,8 @@ export default function List() {
 
 function ListScreen({ weekOf, current, go }: { weekOf: string; current: string; go: (weekOf: string) => void }) {
   const [state, setState] = useState<State>({ status: 'loading' });
+  // Bumped after the list is recalculated, so the plan is read again. The page stays up while it loads.
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -54,7 +56,7 @@ function ListScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     return () => {
       alive = false;
     };
-  }, [weekOf]);
+  }, [weekOf, reloads]);
 
   const switcher = (
     <div className="mt-6">
@@ -93,12 +95,44 @@ function ListScreen({ weekOf, current, go }: { weekOf: string; current: string; 
   }
 
   // Mounted only once the view is known, so the checked state comes from this week's key.
-  return <ListBody view={state.view} switcher={switcher} />;
+  return (
+    <ListBody
+      view={state.view}
+      switcher={switcher}
+      canRecalculate={weekOf >= current}
+      onRecalculated={() => setReloads((n) => n + 1)}
+    />
+  );
 }
 
-function ListBody({ view, switcher }: { view: View; switcher: ReactNode }) {
+function ListBody({
+  view,
+  switcher,
+  canRecalculate,
+  onRecalculated,
+}: {
+  view: View;
+  switcher: ReactNode;
+  canRecalculate: boolean; // the current week or a later one: a past week keeps the prices it was made with
+  onRecalculated: () => void;
+}) {
   const { checks, toggle, ready } = useChecks(view.weekOf);
   useSaveScope('sync', ready);
+  const { track } = useSaveStatus();
+  const [recalculating, setRecalculating] = useState(false);
+
+  // Failures show in the save pill, with its retry. Nothing is raised here.
+  async function recalculate() {
+    setRecalculating(true);
+    try {
+      await track(relistPlan(view.weekOf), () => relistPlan(view.weekOf), { busy: 'Recalculating…' });
+      onRecalculated();
+    } catch {
+      // The save pill shows the error.
+    } finally {
+      setRecalculating(false);
+    }
+  }
 
   const items = view.items;
   // Only real stores get a column. Items no store sells are listed separately, without a price.
@@ -114,7 +148,19 @@ function ListBody({ view, switcher }: { view: View; switcher: ReactNode }) {
         status={<SaveStatus />}
       />
       {switcher}
-      <p className="mt-2 text-[12px] text-muted">Shared with everyone in your household.</p>
+      <div className="mt-2 flex items-baseline justify-between gap-4">
+        <p className="text-[12px] text-muted">Shared with everyone in your household.</p>
+        {canRecalculate && (
+          <button
+            type="button"
+            onClick={() => void recalculate()}
+            disabled={recalculating}
+            className="shrink-0 text-[12px] text-muted underline-offset-4 hover:text-paper hover:underline disabled:opacity-50"
+          >
+            {recalculating ? 'Recalculating…' : 'Recalculate list'}
+          </button>
+        )}
+      </div>
 
       {items.length === 0 && <p className="mt-10 text-[14px] text-muted">Nothing to buy.</p>}
 

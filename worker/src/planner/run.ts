@@ -1,4 +1,5 @@
 import {
+  LIST_VERSION,
   DAYS,
   DAY_LONG,
   ESTIMATE_PRIORITY,
@@ -314,6 +315,7 @@ export function evaluateWeek(frame: WeekFrame, meals: PlannedMeal[], shapeIssues
     attempts: 0,
     generatedAt: new Date().toISOString(),
     notes,
+    listVersion: LIST_VERSION,
     ...(Object.keys(frame.guests).length > 0 ? { guests: frame.guests } : {}),
   };
   plan.issues = [

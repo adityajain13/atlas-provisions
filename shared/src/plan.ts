@@ -170,9 +170,16 @@ export interface RawPlan {
 // Which flyer prices priced the week: the flyers valid on its Sunday, those overlapping it, or today's.
 export type PriceSource = 'week' | 'overlap' | 'current';
 
+/**
+ * The version of the way a plan's shopping list is built (units, packs, store choice). A plan saved with an older
+ * version, or with none, has its list rebuilt from its meals the next time it is read (current and later weeks only).
+ */
+export const LIST_VERSION = 2;
+
 export interface MealPlan {
   weekOf: string;
   priceSource?: PriceSource; // absent on plans saved before this was recorded
+  listVersion?: number; // LIST_VERSION when the list was built; absent on plans saved before it was recorded
   request: PlanRequest;
   meals: PlannedMeal[];
   fixedMeals: { id: string; name: string; day: Day; slot: Slot; eaters: string[] }[];

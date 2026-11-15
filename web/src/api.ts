@@ -248,6 +248,15 @@ export async function getPlan(weekOf: string): Promise<MealPlan | null> {
   return readStoredPlan((await (await ensureOk(res)).json()) as MealPlan) as MealPlan;
 }
 
+/**
+ * Rebuilds the week's shopping list from its meals, with the current prices. No Claude call. The week's meals, notes
+ * and checks are kept; the list, stores and totals are priced again.
+ */
+export async function relistPlan(weekOf: string): Promise<MealPlan> {
+  const res = await ensureOk(await authFetch(`${BASE}/plan/${weekOf}/relist`, { method: 'POST' }));
+  return readStoredPlan((await res.json()) as MealPlan) as MealPlan;
+}
+
 /** The saved plan for a week with the statuses marked on its meals ("Didn't go to plan?"), or null when there is none. */
 export async function getWeekPlan(weekOf: string): Promise<{ plan: MealPlan; statuses: Record<string, MealStatus> } | null> {
   const res = await authFetch(`${BASE}/plan/${weekOf}`);
