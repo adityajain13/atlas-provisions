@@ -162,7 +162,7 @@ export function matchReceipt(parsed: ParsedReceipt, stores: StoreMatchInput[]): 
 
     let qty = ing?.baseUnit === 'each' && line.qty && line.qty > 0 ? line.qty : 1;
     if (size && ing) {
-      const base = toBaseQty(size, ing.baseUnit);
+      const base = toBaseQty(size, ing.baseUnit, ing.eachCount);
       if (Number.isFinite(base) && base > 0) qty = base;
     }
 

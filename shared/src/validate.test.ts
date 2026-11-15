@@ -606,6 +606,35 @@ describe('buildList: custom fixed-meal items', () => {
   });
 });
 
+describe('buildList: eggs and other packs of pieces', () => {
+  // 21 eggs is 1.75 cartons, a flyer dozen at $5.49 (one carton of twelve).
+  const eggs = (qty: number) => oneMeal([{ id: 'eggs-large', qty }]);
+
+  it('buys two cartons for 1.75 cartons at the dozen price', () => {
+    const list = buildList(eggs(1.75), NO_FIXED, [deal('eggs-large', 'A', 5.49, 1)], [], ['A'], 1);
+    expect(list[0]).toMatchObject({ packs: 2, packQty: 1, total: 10.98 });
+  });
+
+  it('buys one carton when the eggs need is a single dozen', () => {
+    const list = buildList(eggs(1), NO_FIXED, [deal('eggs-large', 'A', 5.49, 1)], [], ['A'], 1);
+    expect(list[0]).toMatchObject({ packs: 1, total: 5.49 });
+  });
+
+  it('falls back to one carton when a pack of twelve is misread against a small need', () => {
+    // The old parse: a dozen as twelve cartons, so the pack's per-carton price was 5.49 / 12.
+    const misread = [deal('eggs-large', 'A', 5.49 / 12, 12)];
+    const list = buildList(eggs(1.75), NO_FIXED, misread, [], ['A'], 1);
+    expect(list[0]).toMatchObject({ packs: 2, packQty: 1 });
+    expect(list[0]!.packPrice).toBeCloseTo(5.49, 6);
+    expect(list[0]!.total).toBeCloseTo(10.98, 6);
+  });
+
+  it('keeps a pack of pieces that is not more than four times the need', () => {
+    const list = buildList(eggs(3), NO_FIXED, [deal('eggs-large', 'A', 5.49 / 2.5, 2.5)], [], ['A'], 1);
+    expect(list[0]).toMatchObject({ packs: 2, packQty: 2.5 });
+  });
+});
+
 describe('buildList: price-match hint', () => {
   // With maxStores 1, the subset {A} covers spinach, which only A sells, so A is chosen for
   // broccoli even though B is cheaper for broccoli. That is the case a price-match hint is for.

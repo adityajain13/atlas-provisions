@@ -15,7 +15,7 @@ import {
 } from '@provisions/shared';
 import { headlineName } from './headline';
 import { DAY_SHORT } from './labels';
-import { neededQuantity, packLineQuantity } from './quantity';
+import { neededQuantity, packLineQuantity, pieceCountOf } from './quantity';
 
 // Turn a saved MealPlan into the shapes the Week and List screens already draw.
 
@@ -343,7 +343,7 @@ export function planToList(plan: MealPlan): { weekOf: string; stores: string[]; 
     const qty =
       item.store === 'Unpriced' || item.priceUnknown
         ? item.needed
-          ? neededQuantity(item.needed, base, catalog?.eachLabel)
+          ? neededQuantity(item.needed, base, catalog?.eachLabel, pieceCountOf(catalog))
           : ''
         : packLineQuantity({
             unit: base,
@@ -351,6 +351,7 @@ export function planToList(plan: MealPlan): { weekOf: string; stores: string[]; 
             packQty: item.packQty,
             packPrice: item.packPrice,
             eachLabel: catalog?.eachLabel,
+            pieces: pieceCountOf(catalog),
           });
     const note = item.priceMatch
       ? {

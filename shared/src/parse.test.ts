@@ -13,8 +13,9 @@ describe('parseSize', () => {
     ['750 mL', { qty: 750, unit: 'ml' }],
     ['1.89 L', { qty: 1.89, unit: 'l' }],
     ['12 x 355 mL', { qty: 355, unit: 'ml', count: 12 }],
-    ['6 pk', { qty: 6, unit: 'each' }],
-    ['dozen', { qty: 12, unit: 'each' }],
+    ['6 pk', { qty: 6, unit: 'each', pieces: true }],
+    ['dozen', { qty: 12, unit: 'each', pieces: true }],
+    ['18 ct', { qty: 18, unit: 'each', pieces: true }],
     ['ea', { qty: 1, unit: 'each' }],
     ['each', { qty: 1, unit: 'each' }],
     ['per lb', { qty: 1, unit: 'lb' }],
@@ -106,8 +107,10 @@ describe('pricePerBaseUnit', () => {
     expect(pricePerBaseUnit({ amount: 5.49 }, { qty: 4, unit: 'l' }, milk)).toBeCloseTo(5.49 / 4);
   });
 
-  it('prices a dozen per egg', () => {
-    expect(pricePerBaseUnit({ amount: 3.49 }, { qty: 12, unit: 'each' }, eggs)).toBeCloseTo(3.49 / 12);
+  it('prices a dozen as one carton, and a dozen of an ingredient with no eachCount per piece', () => {
+    expect(pricePerBaseUnit({ amount: 3.49 }, parseSize('dozen'), eggs)).toBeCloseTo(3.49);
+    expect(pricePerBaseUnit({ amount: 3.49 }, parseSize('dozen'), { baseUnit: 'each' })).toBeCloseTo(3.49 / 12);
+    expect(pricePerBaseUnit({ amount: 3.49 }, parseSize('18 pk'), eggs)).toBeCloseTo(3.49 / 1.5);
   });
 
   it('returns null when it cannot be computed', () => {
@@ -115,3 +118,27 @@ describe('pricePerBaseUnit', () => {
     expect(pricePerBaseUnit({ amount: 3, per: 'lb' }, null, milk)).toBeNull();
   });
 });
+
+describe('toBaseQty with eachCount', () => {
+  // Eggs: a carton is 12 pieces, so a piece count is a share of a carton.
+  it.each([
+    ['dozen', 1],
+    ['18 pk', 1.5],
+    ['30 ct', 2.5],
+    ['6 pk', 0.5],
+    ['1 ea', 1],
+    ['each', 1],
+  ])('reads %j as %d cartons', (text, cartons) => {
+    expect(toBaseQty(parseSize(text)!, 'each', 12)).toBeCloseTo(cartons, 9);
+  });
+
+  it('keeps the piece count without an eachCount', () => {
+    expect(toBaseQty(parseSize('dozen')!, 'each')).toBe(12);
+    expect(toBaseQty(parseSize('6 pk')!, 'each')).toBe(6);
+  });
+
+  it('gives a weight or volume size its count of each', () => {
+    expect(toBaseQty({ qty: 355, unit: 'ml', count: 12 }, 'each', 12)).toBe(12);
+  });
+});
+

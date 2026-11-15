@@ -271,6 +271,24 @@ export function assignStores(
 }
 
 /**
+ * The pack an offer buys for a need. For an ingredient with an eachCount (eggs, tortillas), a pack more than four times
+ * the need is a misread size, such as "12 pk" of eggs against 1.75 cartons. One pack is bought then, at the price it
+ * was sold for.
+ */
+function packFor(offer: Offer, need: number, ingredientId: string): { packQty: number; packPrice: number } {
+  const eachCount = INGREDIENT_BY_ID[ingredientId]?.eachCount;
+  if (eachCount && offer.packQty > 4 * need) return { packQty: 1, packPrice: offer.packPrice };
+  return { packQty: offer.packQty, packPrice: offer.packPrice };
+}
+
+/** Offers with their misread packs corrected (see packFor), so the store choice and the list items agree. */
+function withSanePacks(offers: Map<string, Offer[]>, qty: Map<string, number>): Map<string, Offer[]> {
+  const out = new Map<string, Offer[]>();
+  for (const [id, list] of offers) out.set(id, list.map((o) => ({ ...o, ...packFor(o, qty.get(id) ?? 0, id) })));
+  return out;
+}
+
+/**
  * The shopping list for planned meals plus fixed meals. Quantities are summed per ingredient,
  * packs are rounded up, and stores are chosen by assignStores. Items with no enabled store
  * get store 'Unpriced' and a zero total.
@@ -305,7 +323,7 @@ export function buildList(
   options: BuildListOptions = {},
 ): ListItem[] {
   const storeSet = new Set(stores);
-  const offers = collectOffers(deals, matched, (s) => storeSet.has(s), options.estimates ?? []);
+  const allOffers = collectOffers(deals, matched, (s) => storeSet.has(s), options.estimates ?? []);
   const pref = options.preference ?? CHEAPEST;
 
   const qty = new Map<string, number>();
@@ -331,6 +349,7 @@ export function buildList(
   }
 
   const needed = [...qty.keys()].filter((id) => (qty.get(id) ?? 0) > 0);
+  const offers = withSanePacks(allOffers, qty);
   const pinStore = new Map<string, string>();
   for (const p of options.pins ?? []) {
     if (storeSet.has(p.store) && !pinStore.has(p.ingredientId)) pinStore.set(p.ingredientId, p.store);

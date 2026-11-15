@@ -11,6 +11,8 @@ export interface ParsedSize {
   qty: number;
   unit: SizeUnit;
   count?: number;
+  /** A count of pieces in a pack ("dozen", "18 pk", "30 ct"). Only these are divided by an ingredient's eachCount. */
+  pieces?: true;
 }
 
 export interface ParsedPrice {
@@ -41,10 +43,10 @@ export function parseSize(text: string): ParsedSize | null {
   m = t.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l|lbs?|oz)\b/);
   if (m) return { qty: Number(m[1]), unit: unitOf(m[2]!) };
 
-  if (/\bdozen\b/.test(t)) return { qty: 12, unit: 'each' };
+  if (/\bdozen\b/.test(t)) return { qty: 12, unit: 'each', pieces: true };
 
   m = t.match(/(\d+)\s*(?:pk|pack|ct)\b/);
-  if (m) return { qty: Number(m[1]), unit: 'each' };
+  if (m) return { qty: Number(m[1]), unit: 'each', pieces: true };
 
   if (/\b(ea|each)\b/.test(t)) return { qty: 1, unit: 'each' };
   if (/\bbunch\b/.test(t)) return { qty: 1, unit: 'each' };
@@ -102,13 +104,17 @@ export function parsePrice(text: string): ParsedPrice | null {
  * - kg / l targets: weights and volumes are converted, multiplied by count.
  * - each target: a count-style size ("6 pk", "dozen", "ea") gives its qty;
  *   a weight or volume size gives the count (or 1).
+ *   With eachCount (the pieces in one each, e.g. 12 for eggs), a piece count is divided by it:
+ *   "dozen" and "18 pk" of eggs are 1 and 1.5 cartons. "ea" is always one each.
  * - Mismatched units (e.g. ml into kg) return NaN.
  */
-export function toBaseQty(size: ParsedSize, baseUnit: BaseUnit): number {
+export function toBaseQty(size: ParsedSize, baseUnit: BaseUnit, eachCount?: number): number {
   const count = size.count ?? 1;
 
   if (baseUnit === 'each') {
-    return size.unit === 'each' ? size.qty : count;
+    if (size.unit !== 'each') return count;
+    if (size.pieces && eachCount && eachCount > 0) return size.qty / eachCount;
+    return size.qty;
   }
 
   if (baseUnit === 'kg') {
@@ -152,7 +158,7 @@ export function toBaseQty(size: ParsedSize, baseUnit: BaseUnit): number {
 export function pricePerBaseUnit(
   price: ParsedPrice,
   size: ParsedSize | null,
-  ingredient: Pick<Ingredient, 'baseUnit'>,
+  ingredient: Pick<Ingredient, 'baseUnit' | 'eachCount'>,
 ): number | null {
   if (price.per === 'lb' || price.per === 'kg' || price.per === '100g') {
     if (ingredient.baseUnit !== 'kg') return null;
@@ -165,7 +171,7 @@ export function pricePerBaseUnit(
     return ingredient.baseUnit === 'each' && price.amount > 0 ? price.amount : null;
   }
 
-  const qty = toBaseQty(size, ingredient.baseUnit);
+  const qty = toBaseQty(size, ingredient.baseUnit, ingredient.eachCount);
   if (!Number.isFinite(qty) || qty <= 0) return null;
   const perUnit = price.amount / qty;
   return Number.isFinite(perUnit) && perUnit > 0 ? perUnit : null;

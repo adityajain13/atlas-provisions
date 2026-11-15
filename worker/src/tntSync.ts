@@ -147,7 +147,7 @@ export function tntResultsProblem(body: unknown): { status: 400 | 413; message: 
 }
 
 /** A pack price per base unit, from the pack size in the product's name; a weight-priced product per kilogram. */
-export function tntPackPrice(p: TntProduct, baseUnit: CatalogIngredient['baseUnit']): PriceHit | null {
+export function tntPackPrice(p: TntProduct, baseUnit: CatalogIngredient['baseUnit'], eachCount?: number): PriceHit | null {
   if (p.perWeight) {
     if (baseUnit !== 'kg') return null;
     const toKg = p.perWeight === 'lb' ? 1 / LB_KG : 1;
@@ -157,7 +157,7 @@ export function tntPackPrice(p: TntProduct, baseUnit: CatalogIngredient['baseUni
   }
   const size = parseSiteSize(p.name);
   if (!size) return null;
-  const qty = toBaseQty(size, baseUnit);
+  const qty = toBaseQty(size, baseUnit, eachCount);
   if (!Number.isFinite(qty) || qty <= 0) return null;
   return {
     pricePerUnit: p.price / qty,
@@ -172,7 +172,7 @@ export function pickTntResult(products: TntProduct[], ing: CatalogIngredient): P
   for (const product of products) {
     if (!product.inStock) continue;
     if (matchIngredient(product.name)?.ingredientId !== ing.id) continue;
-    const hit = tntPackPrice(product, ing.baseUnit);
+    const hit = tntPackPrice(product, ing.baseUnit, ing.eachCount);
     if (hit) return hit;
   }
   return null;

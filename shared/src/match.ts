@@ -226,7 +226,7 @@ export function matchFlyerItem(item: FlyerItem): MatchedItem | null {
   // A size that cannot convert to the ingredient's unit is ignored: "bunch" reads as one each, which means
   // nothing for a per-kilogram spinach.
   let size = parseSize(item.sizeText ?? '') ?? parseSize(item.rawName);
-  if (size && !Number.isFinite(toBaseQty(size, ing.baseUnit))) size = null;
+  if (size && !Number.isFinite(toBaseQty(size, ing.baseUnit, ing.eachCount))) size = null;
 
   const pricePerUnit = pricePerBaseUnit(price, size, ing);
   if (pricePerUnit === null) return null;
@@ -234,7 +234,7 @@ export function matchFlyerItem(item: FlyerItem): MatchedItem | null {
   const isWeightPrice = price.per === 'lb' || price.per === 'kg' || price.per === '100g';
   let packQty: number;
   if (size) {
-    packQty = toBaseQty(size, ing.baseUnit);
+    packQty = toBaseQty(size, ing.baseUnit, ing.eachCount);
   } else {
     // No size: a per-weight price is for 1 base unit, an item price is for 1 each.
     packQty = ing.baseUnit === 'each' ? 1 : isWeightPrice ? 1 : NaN;

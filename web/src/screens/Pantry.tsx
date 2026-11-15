@@ -5,7 +5,6 @@ import {
   expiringSoon,
   formatUseBy,
   torontoDate,
-  unitLabel,
   type CatalogIngredient,
   type Category,
   type PantryItem,
@@ -18,12 +17,11 @@ import { IngredientPicker } from '../components/IngredientPicker';
 import { ReceiptFlow } from '../components/ReceiptFlow';
 import { Section } from '../components/Section';
 import { addBtn, fieldCls, linkBtn, removeIconBtn } from '../components/ui';
+import { formatPantryQty, inputStep, inputUnitLabel, steppedQty, storedQtyFromInput } from '../lib/pantryQty';
 
 const ERROR_TEXT = 'text-[#D98C7A]';
 const MAX_QTY = 10000;
 
-const stepFor = (unit: PantryItem['unit']) => (unit === 'each' ? 1 : 0.25);
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const categoryOf = (item: PantryItem): Category => INGREDIENT_BY_ID[item.ingredientId]?.category ?? 'pantry';
 const nameOf = (item: PantryItem) => INGREDIENT_BY_ID[item.ingredientId]?.name ?? item.ingredientId;
 const categoryLabel = (c: Category) => c.charAt(0).toUpperCase() + c.slice(1);
@@ -76,8 +74,9 @@ export default function Pantry() {
   // `highlight` marks the use-by text in the Expiring soon section only.
   function row(item: PantryItem, highlight: boolean) {
     const name = nameOf(item);
-    const step = stepFor(item.unit);
-    const lower = round2(item.qty - step);
+    const ing = INGREDIENT_BY_ID[item.ingredientId];
+    const lower = steppedQty(item.qty, -1, ing, item.unit);
+    const higher = steppedQty(item.qty, 1, ing, item.unit);
     const expired = item.expiresOn < today;
     return (
       <li
@@ -89,7 +88,7 @@ export default function Pantry() {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] text-paper">{name}</p>
           <p className="text-[13px] text-muted">
-            {round2(item.qty)} {unitLabel(item.unit)} ·{' '}
+            {formatPantryQty(item.qty, item.unit, ing)} ·{' '}
             <span className={highlight ? 'text-herbLight' : undefined}>
               {expired ? `Expired ${formatUseBy(item.expiresOn)}` : `Use by ${formatUseBy(item.expiresOn)}`}
             </span>
@@ -107,8 +106,8 @@ export default function Pantry() {
         <button
           type="button"
           aria-label={`Add more ${name}`}
-          disabled={item.qty + step > MAX_QTY}
-          onClick={() => changeQty(item, round2(item.qty + step))}
+          disabled={higher > MAX_QTY}
+          onClick={() => changeQty(item, higher)}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-[18px] text-paper disabled:opacity-30"
         >
           +
@@ -181,15 +180,17 @@ function AddForm({ onAdded }: { onAdded: (item: PantryItem) => void }) {
   const [saving, setSaving] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
+  // The box reads in the form the item is counted in (eggs, packs, kg or L). The stored qty is in base units.
   const amount = Number(qty);
-  const valid = picked !== null && Number.isFinite(amount) && amount > 0 && amount <= MAX_QTY;
+  const stored = picked && Number.isFinite(amount) ? storedQtyFromInput(amount, picked) : NaN;
+  const valid = picked !== null && Number.isFinite(stored) && stored > 0 && stored <= MAX_QTY;
 
   async function add() {
     if (!picked || !valid) return;
     setSaving(true);
     setAddError(null);
     try {
-      const input = { ingredientId: picked.id, qty: amount };
+      const input = { ingredientId: picked.id, qty: stored };
       const item = await track(addPantryItem(input), () => addPantryItem(input));
       onAdded(item);
       setPicked(null);
@@ -216,13 +217,13 @@ function AddForm({ onAdded }: { onAdded: (item: PantryItem) => void }) {
               type="number"
               inputMode="decimal"
               min={0}
-              step={stepFor(picked.baseUnit)}
+              step={inputStep(picked)}
               aria-label="Quantity"
               className={`${fieldCls} w-28`}
               value={qty}
               onChange={(e) => setQty(e.target.value)}
             />
-            <span className="w-12 text-[14px] text-muted">{unitLabel(picked.baseUnit)}</span>
+            <span className="text-[14px] text-muted">{inputUnitLabel(picked)}</span>
             <button type="button" disabled={!valid || saving} onClick={add} className={addBtn}>
               Add
             </button>

@@ -63,6 +63,7 @@ export interface Ingredient {
   baseUnit: BaseUnit; // unit prices are normalized to $/kg, $/l or $/each
   eachWeightKg?: number; // for 'each' items, approximate weight of one as sold (for nutrition)
   eachLabel?: string; // for 'each' items, what one counts as, e.g. 'one loaf'
+  eachCount?: number; // for 'each' items that are packs, the pieces in one pack: a carton of 12 eggs. Absent: one each is one piece
   nutritionPer100g: { kcal: number; protein: number; carbs: number; fat: number; fibre: number };
   allergens: string[]; // subset of ALLERGEN_PRESETS from shared index
   shelfLifeDays: number;
@@ -105,6 +106,7 @@ interface Extra {
   protein?: Ingredient['protein'];
   eachWeightKg?: number;
   eachLabel?: string;
+  eachCount?: number;
   form?: FoodForm;
   formGroup?: FormGroupKey;
 }
@@ -134,6 +136,7 @@ function ing(
   };
   if (extra.eachWeightKg !== undefined) out.eachWeightKg = extra.eachWeightKg;
   if (extra.eachLabel !== undefined) out.eachLabel = extra.eachLabel;
+  if (extra.eachCount !== undefined) out.eachCount = extra.eachCount;
   if (extra.protein !== undefined) out.protein = extra.protein;
   if (extra.form !== undefined) out.form = extra.form;
   if (extra.formGroup !== undefined) out.formGroup = extra.formGroup;
@@ -212,7 +215,7 @@ const seafood: Ingredient[] = [
 const proteinsOther: Ingredient[] = [
   ing('eggs-large', 'Large eggs', 'dairy', 'each', [143, 12.6, 0.7, 9.5, 0], 35, true,
     ['eggs', 'large eggs', 'egg', 'dozen eggs', 'eggs large', 'grade a eggs'],
-    { allergens: ['egg'], protein: 'egg', eachWeightKg: 0.7, eachLabel: 'one dozen carton' }),
+    { allergens: ['egg'], protein: 'egg', eachWeightKg: 0.7, eachLabel: 'one dozen carton', eachCount: 12 }),
   ing('tofu-firm', 'Firm tofu', 'pantry', 'kg', [144, 15.8, 2.8, 8.7, 2.3], 14, true,
     ['firm tofu', 'tofu', 'extra firm tofu', 'extra-firm tofu', 'tofu firm', 'organic tofu'],
     { allergens: ['soy'], protein: 'tofu' }),
@@ -307,10 +310,10 @@ const dairy: Ingredient[] = [
 const bakery: Ingredient[] = [
   ing('white-bread', 'White bread', 'bakery', 'each', [265, 9.0, 49.0, 3.2, 2.4], 7, true, ['white bread', 'sandwich bread', 'bread loaf', 'bread', 'loaf of bread'], { allergens: ['gluten'], eachWeightKg: 0.675, eachLabel: 'one loaf' }),
   ing('whole-wheat-bread', 'Whole wheat bread', 'bakery', 'each', [247, 13.0, 41.0, 3.4, 6.9], 7, true, ['whole wheat bread', 'whole grain bread', 'wholewheat bread', 'multigrain bread'], { allergens: ['gluten'], eachWeightKg: 0.675, eachLabel: 'one loaf' }),
-  ing('flour-tortillas', 'Flour tortillas', 'bakery', 'each', [312, 8.2, 52.0, 7.7, 2.4], 14, true, ['flour tortillas', 'flour tortilla', 'tortillas', 'soft tortillas', 'wraps', 'large tortillas'], { allergens: ['gluten'], eachWeightKg: 0.6, eachLabel: 'one pack of tortillas' }),
-  ing('corn-tortillas', 'Corn tortillas', 'bakery', 'each', [218, 5.7, 44.6, 2.9, 6.3], 14, true, ['corn tortillas', 'corn tortilla', 'soft corn tortillas'], { eachWeightKg: 0.3, eachLabel: 'one pack of tortillas' }),
+  ing('flour-tortillas', 'Flour tortillas', 'bakery', 'each', [312, 8.2, 52.0, 7.7, 2.4], 14, true, ['flour tortillas', 'flour tortilla', 'tortillas', 'soft tortillas', 'wraps', 'large tortillas'], { allergens: ['gluten'], eachWeightKg: 0.6, eachLabel: 'one pack of tortillas', eachCount: 10 }),
+  ing('corn-tortillas', 'Corn tortillas', 'bakery', 'each', [218, 5.7, 44.6, 2.9, 6.3], 14, true, ['corn tortillas', 'corn tortilla', 'soft corn tortillas'], { eachWeightKg: 0.3, eachLabel: 'one pack of tortillas', eachCount: 30 }),
   ing('naan', 'Naan', 'bakery', 'each', [262, 8.7, 45.2, 5.1, 2.2], 7, true, ['naan', 'naan bread', 'garlic naan', 'plain naan'], { allergens: ['gluten', 'dairy'], eachWeightKg: 0.1 }),
-  ing('pita', 'Pita bread', 'bakery', 'each', [275, 9.1, 55.7, 1.2, 2.2], 7, true, ['pita', 'pita bread', 'pitas', 'whole wheat pita', 'pocket pita'], { allergens: ['gluten'], eachWeightKg: 0.36, eachLabel: 'one pack of pita' }),
+  ing('pita', 'Pita bread', 'bakery', 'each', [275, 9.1, 55.7, 1.2, 2.2], 7, true, ['pita', 'pita bread', 'pitas', 'whole wheat pita', 'pocket pita'], { allergens: ['gluten'], eachWeightKg: 0.36, eachLabel: 'one pack of pita', eachCount: 6 }),
   ing('bagels', 'Bagels', 'bakery', 'each', [257, 10.0, 50.0, 1.5, 2.0], 5, true, ['bagels', 'bagel', 'plain bagels', 'everything bagels'], { allergens: ['gluten'], eachWeightKg: 0.1 }),
 ];
 
@@ -595,9 +598,9 @@ const indianStaples: Ingredient[] = [
   ing('desiccated-coconut', 'Desiccated coconut', 'pantry', 'kg', [660, 6.9, 23.7, 64.5, 16.3], 365, true,
     ['desiccated coconut', 'shredded coconut', 'unsweetened desiccated coconut', 'dried coconut']),
   ing('frozen-paratha', 'Frozen paratha', 'frozen', 'each', [300, 7.0, 45.0, 10.0, 2.5], 180, true,
-    ['paratha', 'parathas', 'frozen paratha', 'frozen parathas', 'lachha paratha'], { allergens: ['gluten'], eachWeightKg: 0.4, eachLabel: 'one pack of parathas' }),
+    ['paratha', 'parathas', 'frozen paratha', 'frozen parathas', 'lachha paratha'], { allergens: ['gluten'], eachWeightKg: 0.4, eachLabel: 'one pack of parathas', eachCount: 5 }),
   ing('frozen-chapati', 'Frozen chapati', 'frozen', 'each', [280, 8.0, 50.0, 6.0, 4.0], 180, true,
-    ['chapati', 'chapatti', 'roti', 'frozen chapati', 'frozen roti'], { allergens: ['gluten'], eachWeightKg: 0.4, eachLabel: 'one pack of chapatis' }),
+    ['chapati', 'chapatti', 'roti', 'frozen chapati', 'frozen roti'], { allergens: ['gluten'], eachWeightKg: 0.4, eachLabel: 'one pack of chapatis', eachCount: 10 }),
   ing('mustard-oil', 'Mustard oil', 'pantry', 'l', [884, 0, 0, 100, 0], 730, true,
     ['mustard oil', 'kachi ghani mustard oil']),
   ing('pataks-curry-simmer', 'Simmer sauce (Indian)', 'pantry', 'l', [120, 3.0, 12.0, 6.0, 2.0], 365, true,
@@ -677,7 +680,7 @@ const eastAsianStaples: Ingredient[] = [
   ing('sushi-rice', 'Sushi rice', 'pantry', 'kg', [350, 6.6, 79.0, 0.6, 1.0], 730, true,
     ['sushi rice', 'short grain rice', 'japanese short grain rice', 'calrose rice']),
   ing('nori', 'Nori sheets', 'pantry', 'each', [35, 5.8, 5.1, 0.3, 0.3], 365, true,
-    ['nori', 'nori sheets', 'seaweed sheets', 'sushi nori', 'roasted seaweed sheets'], { eachWeightKg: 0.028, eachLabel: 'one pack of nori sheets' }),
+    ['nori', 'nori sheets', 'seaweed sheets', 'sushi nori', 'roasted seaweed sheets'], { eachWeightKg: 0.028, eachLabel: 'one pack of nori sheets', eachCount: 10 }),
   ing('miso', 'Miso paste', 'pantry', 'kg', [199, 12.8, 26.8, 6.0, 5.4], 365, true,
     ['miso', 'miso paste', 'white miso', 'red miso', 'shiro miso'], { allergens: ['soy'] }),
   ing('mirin', 'Mirin', 'pantry', 'l', [240, 0.2, 43.0, 0, 0], 1095, true,
@@ -717,7 +720,7 @@ const eastAsianStaples: Ingredient[] = [
   ing('enoki-mushrooms', 'Enoki mushrooms', 'produce', 'kg', [37, 2.7, 7.8, 0.3, 2.7], 7, true,
     ['enoki', 'enoki mushrooms', 'enokitake', 'enoki mushroom']),
   ing('wonton-wrappers', 'Wonton wrappers', 'bakery', 'each', [290, 9.0, 58.0, 2.0, 2.0], 14, true,
-    ['wonton wrappers', 'wonton wrapper', 'wanton wrappers', 'dumpling wrappers', 'gyoza wrappers'], { allergens: ['gluten', 'egg'], eachWeightKg: 0.3, eachLabel: 'one pack of wrappers' }),
+    ['wonton wrappers', 'wonton wrapper', 'wanton wrappers', 'dumpling wrappers', 'gyoza wrappers'], { allergens: ['gluten', 'egg'], eachWeightKg: 0.3, eachLabel: 'one pack of wrappers', eachCount: 50 }),
 ];
 
 const mediterraneanStaples: Ingredient[] = [
@@ -750,7 +753,7 @@ const mediterraneanStaples: Ingredient[] = [
   ing('mint', 'Fresh mint', 'produce', 'each', [44, 3.3, 6.8, 0.7, 8.0], 7, true,
     ['fresh mint', 'mint leaves', 'mint bunch', 'mint sprigs'], { eachWeightKg: 0.03 }),
   ing('phyllo', 'Phyllo pastry', 'frozen', 'each', [290, 7.0, 55.0, 4.5, 2.0], 365, true,
-    ['phyllo', 'phyllo dough', 'filo', 'filo pastry', 'filo dough', 'phyllo pastry'], { allergens: ['gluten'], eachWeightKg: 0.45, eachLabel: 'one pack of phyllo' }),
+    ['phyllo', 'phyllo dough', 'filo', 'filo pastry', 'filo dough', 'phyllo pastry'], { allergens: ['gluten'], eachWeightKg: 0.45, eachLabel: 'one pack of phyllo', eachCount: 20 }),
   ing('orzo', 'Orzo pasta', 'pantry', 'kg', [371, 13.0, 74.7, 1.5, 3.2], 730, true,
     ['orzo', 'orzo pasta', 'risoni'], { allergens: ['gluten'] }),
   ing('lasagna-noodles', 'Lasagna noodles', 'pantry', 'kg', [371, 13.0, 74.7, 1.5, 3.2], 730, true,

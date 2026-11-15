@@ -142,10 +142,14 @@ export function comparisonPerBase(unit: { value: number; unit: string } | undefi
  * Price per base unit and the base units in the pack, from the pack size. Without a usable size, the site's unit price
  * stands in. Null when neither gives a price in the ingredient's unit.
  */
-export function sitePackPrice(p: Pick<SiteProduct, 'price' | 'packageSize' | 'unitPrice'>, baseUnit: CatalogIngredient['baseUnit']): { pricePerUnit: number; packQty: number } | null {
+export function sitePackPrice(
+  p: Pick<SiteProduct, 'price' | 'packageSize' | 'unitPrice'>,
+  baseUnit: CatalogIngredient['baseUnit'],
+  eachCount?: number,
+): { pricePerUnit: number; packQty: number } | null {
   const size = parseSiteSize(p.packageSize);
   if (size) {
-    const qty = toBaseQty(size, baseUnit);
+    const qty = toBaseQty(size, baseUnit, eachCount);
     if (Number.isFinite(qty) && qty > 0) return { pricePerUnit: p.price / qty, packQty: qty };
   }
   const perUnit = comparisonPerBase(p.unitPrice, baseUnit);
@@ -160,7 +164,7 @@ export function sitePackPrice(p: Pick<SiteProduct, 'price' | 'packageSize' | 'un
 export function pickSiteResult(products: SiteProduct[], ing: CatalogIngredient): (ReturnType<typeof sitePackPrice> & { product: SiteProduct }) | null {
   for (const product of products) {
     if (matchIngredient(product.name)?.ingredientId !== ing.id) continue;
-    const pack = sitePackPrice(product, ing.baseUnit);
+    const pack = sitePackPrice(product, ing.baseUnit, ing.eachCount);
     if (pack) return { ...pack, product };
   }
   return null;

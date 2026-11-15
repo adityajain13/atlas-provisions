@@ -68,3 +68,28 @@ describe('packLineQuantity', () => {
     expect(packLineQuantity({ unit: 'kg', packs: 2, packQty: 0.7, packPrice: 5.49 })).toBe('2 × 700 g · $5.49 each');
   });
 });
+
+describe('piece counts in egg lines', () => {
+  const eggs = { perEach: 12, singular: 'egg', plural: 'eggs' };
+
+  it('reads the pieces after the count and the price of one carton', () => {
+    expect(packLineQuantity({ unit: 'each', packs: 2, packQty: 1, packPrice: 5.49, eachLabel: 'one dozen carton', pieces: eggs })).toBe(
+      '2 cartons · 24 eggs · $5.49 each',
+    );
+  });
+
+  it('reads one carton with its twelve eggs', () => {
+    expect(packLineQuantity({ unit: 'each', packs: 1, packQty: 1, packPrice: 5.49, eachLabel: 'one dozen carton', pieces: eggs })).toBe(
+      '1 carton · 12 eggs',
+    );
+  });
+
+  it('reads a needed amount with its pieces', () => {
+    expect(neededQuantity(1.75, 'each', 'one dozen carton', eggs)).toBe('1.75 cartons · 21 eggs');
+  });
+
+  it('leaves the line alone without a piece count', () => {
+    expect(neededQuantity(2, 'each', 'one dozen carton')).toBe('2 cartons');
+  });
+});
+
