@@ -5,7 +5,7 @@ import { Disclosure } from './Disclosure';
 import { useSaveStatus } from './SaveStatus';
 import { secondaryBtn } from './ui';
 
-const ERROR_TEXT = 'text-[#D98C7A]';
+const ERROR_TEXT = 'text-warnLight';
 
 /** Shown when the site asks for a PC id sign-in before it will search. */
 export const SITE_AUTH_LINE = "Loblaw's site needs a PC id sign-in for price search, so regular prices aren't available yet.";
@@ -76,8 +76,8 @@ export function SitePrices({ stores, onDone }: { stores: number; onDone?: () => 
     <div>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <span className="block text-[15px] text-paper">Regular prices</span>
-          <span className="block text-[12px] text-muted">
+          <span className="block text-base text-paper">Regular prices</span>
+          <span className="block text-xs text-muted">
             {stores === 0 ? 'Pick a store location below to read its regular prices.' : line}
           </span>
         </div>
@@ -93,9 +93,9 @@ export function SitePrices({ stores, onDone }: { stores: number; onDone?: () => 
 
       {result && (
         <div className="mt-4 space-y-3">
-          {result.lookups > 0 && <p className="text-[13px] text-paper">{siteResultLine(result, stores)}</p>}
-          {result.lookups === 0 && errors[0] && <p className={`text-[13px] ${ERROR_TEXT}`}>{errors[0]}</p>}
-          {result.authNeeded && <p className={`text-[13px] ${ERROR_TEXT}`}>{SITE_AUTH_LINE}</p>}
+          {result.lookups > 0 && <p className="text-sm text-paper">{siteResultLine(result, stores)}</p>}
+          {result.lookups === 0 && errors[0] && <p className={`text-sm ${ERROR_TEXT}`}>{errors[0]}</p>}
+          {result.authNeeded && <p className={`text-sm ${ERROR_TEXT}`}>{SITE_AUTH_LINE}</p>}
           {result.lookups > 0 && errors.length > 0 && (
             <Disclosure
               variant="compact"
@@ -103,7 +103,7 @@ export function SitePrices({ stores, onDone }: { stores: number; onDone?: () => 
               onToggle={() => setErrorsOpen((v) => !v)}
               title={`Some lookups failed (${errors.length})`}
             >
-              <ul className={`space-y-1.5 text-[13px] ${ERROR_TEXT}`}>
+              <ul className={`space-y-1.5 text-sm ${ERROR_TEXT}`}>
                 {errors.map((e) => (
                   <li key={e}>{e}</li>
                 ))}
@@ -113,7 +113,7 @@ export function SitePrices({ stores, onDone }: { stores: number; onDone?: () => 
         </div>
       )}
 
-      {runError && <p className={`mt-3 text-[13px] ${ERROR_TEXT}`}>Could not refresh regular prices: {runError}</p>}
+      {runError && <p className={`mt-3 text-sm ${ERROR_TEXT}`}>Could not refresh regular prices: {runError}</p>}
     </div>
   );
 }

@@ -52,7 +52,7 @@ function StoreSelect({
       aria-label={label}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value || undefined)}
-      className="h-9 w-[9.5rem] max-w-[11rem] rounded-md border border-edge bg-ink px-2 text-[13px] text-paper"
+      className="h-9 w-[9.5rem] max-w-[11rem] rounded-lg border border-edge bg-field px-2 text-sm text-paper"
     >
       {cheapestLabel !== undefined && <option value="">{cheapestLabel}</option>}
       {stores.map((name) => (
@@ -100,13 +100,13 @@ function PinList({ h, update }: { h: Household; update: Update }) {
   return (
     <div>
       <p className={eyebrow}>Always buy at a store</p>
-      <p className="mt-1 text-[13px] text-muted">
+      <p className="mt-1 text-sm text-muted">
         Bought at that store whenever it is on the list. It does not put the item on the list.
       </p>
       {pins.length > 0 && (
         <ul className="mt-3 space-y-2">
           {pins.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-2 text-[15px] text-paper">
+            <li key={p.id} className="flex flex-wrap items-center gap-2 text-base text-paper">
               <span className="min-w-0 truncate">{p.name}</span>
               <span className="text-muted" aria-hidden="true">
                 &rarr;
@@ -144,7 +144,7 @@ function PinList({ h, update }: { h: Household; update: Update }) {
         ) : (
           <IngredientPicker onPick={setPicked} />
         )}
-        {stores.length === 0 && <p className="mt-2 text-[13px] text-muted">Turn on a store above to pin items to it.</p>}
+        {stores.length === 0 && <p className="mt-2 text-sm text-muted">Turn on a store above to pin items to it.</p>}
       </div>
     </div>
   );
@@ -206,7 +206,7 @@ function RuleList({
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => setOpenId(isOpen ? null : item.id)}
-                    className={`${chipBase} gap-1.5 border-edge pl-4 pr-3 text-paper transition-colors hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb`}
+                    className={`${chipBase} gap-1.5 border-edge pl-4 pr-3 text-paper transition-colors hover:bg-line/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb`}
                   >
                     {neverChipLabel(item.name, blocked)}
                     <span
@@ -223,17 +223,17 @@ function RuleList({
                     id={panelId}
                     role="region"
                     aria-label={`Ingredients ${item.name} covers`}
-                    className="basis-full rounded-lg border border-line2 bg-field/60 p-3"
+                    className="basis-full rounded-lg border border-line bg-surface p-3"
                   >
                     {expansion.length === 0 ? (
-                      <p className="text-[13px] text-muted">{EMPTY_EXPANSION_TEXT}</p>
+                      <p className="text-sm text-muted">{EMPTY_EXPANSION_TEXT}</p>
                     ) : (
                       <>
-                        <p className="mb-1 text-[12px] text-muted">Ticked ingredients are blocked. Untick one to allow it.</p>
+                        <p className="mb-1 text-xs text-muted">Ticked ingredients are blocked. Untick one to allow it.</p>
                         <ul>
                           {expansion.map((e) => (
                             <li key={e.id}>
-                              <label className="flex min-h-11 items-center gap-3 text-[15px] text-paper">
+                              <label className="flex min-h-11 items-center gap-3 text-base text-paper">
                                 <input
                                   type="checkbox"
                                   checked={e.blocked}
@@ -262,7 +262,7 @@ function RuleList({
                           setOpenId(null);
                           removeRule(item.id);
                         }}
-                        className="min-h-11 text-[14px] text-[#D98C7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
+                        className="min-h-11 text-sm text-warnLight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
                       >
                         Remove {item.name}
                       </button>
@@ -281,16 +281,16 @@ function RuleList({
             return (
               <li
                 key={item.id}
-                className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-edge py-1 pl-3 pr-1 text-[14px] text-paper"
+                className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-edge py-1 pl-3 pr-1 text-sm text-paper"
               >
                 <span className="min-w-0">
                   <span className="block truncate">{item.name}</span>
                   {matched ? (
                     matched.toLowerCase() !== item.name.toLowerCase() && (
-                      <span className="block truncate text-[12px] text-muted">&rarr; {matched}</span>
+                      <span className="block truncate text-xs text-muted">&rarr; {matched}</span>
                     )
                   ) : (
-                    <span className={`block truncate text-[12px] ${ERROR_TEXT}`}>{NO_MATCH_TEXT}</span>
+                    <span className={`block truncate text-xs ${ERROR_TEXT}`}>{NO_MATCH_TEXT}</span>
                   )}
                 </span>
                 <StoreSelect

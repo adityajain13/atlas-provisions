@@ -88,34 +88,34 @@ export function FindBranch({
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      <p className="mt-2 text-[12px] text-muted">Flyers are the same at every branch; the branch is used for shelf prices and distance.</p>
+      <p className="mt-2 text-xs text-muted">Flyers are the same at every branch; the branch is used for shelf prices and distance.</p>
 
-      {!active && <p className="mt-3 text-[13px] text-muted">Add your postal code under Stores to see the nearest branches.</p>}
-      {active && nearby && shown.length > 0 && !searching && <p className="mt-3 text-[12px] text-muted">Near {near}</p>}
-      {searching && <p className="mt-2 text-[12px] text-muted">Searching&hellip;</p>}
+      {!active && <p className="mt-3 text-sm text-muted">Add your postal code under Stores to see the nearest branches.</p>}
+      {active && nearby && shown.length > 0 && !searching && <p className="mt-3 text-xs text-muted">Near {near}</p>}
+      {searching && <p className="mt-2 text-xs text-muted">Searching&hellip;</p>}
       {error && (
-        <p role="alert" className={`mt-2 text-[13px] ${ERROR_TEXT}`}>
+        <p role="alert" className={`mt-2 text-sm ${ERROR_TEXT}`}>
           {error}
         </p>
       )}
       {active && !searching && !error && shown.length === 0 && (
-        <p className="mt-3 text-[13px] text-muted">
+        <p className="mt-3 text-sm text-muted">
           {nearby ? 'No branches found near your postal code yet.' : `No branches match "${query}". Try a city or a postal code.`}
         </p>
       )}
       {shown.length > 0 && (
-        <ul className="mt-3 divide-y divide-line2 overflow-hidden rounded-lg border border-edge">
+        <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line">
           {shown.map((loc) => (
             <li key={`${loc.banner}-${loc.storeId}`} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
               <span className="min-w-0">
-                <span className="block truncate text-[14px] text-paper">{loc.label}</span>
-                {loc.distanceKm !== undefined && <span className="block text-[12px] text-muted">{kmLabel(loc.distanceKm)}</span>}
+                <span className="block truncate text-sm text-paper">{loc.label}</span>
+                {loc.distanceKm !== undefined && <span className="block text-xs text-muted">{kmLabel(loc.distanceKm)}</span>}
               </span>
               <button
                 type="button"
                 aria-label={`Add ${loc.label}`}
                 onClick={() => addBranch(loc)}
-                className="h-11 shrink-0 rounded-lg border border-herb px-4 text-[14px] text-herbLight"
+                className="h-11 shrink-0 rounded-lg border border-edge px-4 text-sm text-herbLight"
               >
                 Add
               </button>
@@ -123,8 +123,8 @@ export function FindBranch({
           ))}
         </ul>
       )}
-      {approx && shown.length > 0 && !searching && <p className="mt-2 text-[12px] text-muted">Distances are approximate.</p>}
-      {unavailableNames.length > 0 && <p className="mt-2 text-[12px] text-muted">Couldn&apos;t read {unavailableNames.join(', ')} right now.</p>}
+      {approx && shown.length > 0 && !searching && <p className="mt-2 text-xs text-muted">Distances are approximate.</p>}
+      {unavailableNames.length > 0 && <p className="mt-2 text-xs text-muted">Couldn&apos;t read {unavailableNames.join(', ')} right now.</p>}
     </div>
   );
 }

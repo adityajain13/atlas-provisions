@@ -101,17 +101,17 @@ export default function Login() {
               onChange={(e) => onCodeInput(e.target.value)}
               placeholder="••••••"
               aria-label="6-digit code"
-              className={`${fieldCls} text-center font-mono text-[24px] tracking-[0.5em]`}
+              className={`${fieldCls} text-center font-mono text-2xl tracking-wider`}
             />
             <button type="button" onClick={() => void signIn()} disabled={busy || code.length !== 6} className={ctaBtn}>
               Sign in
             </button>
-            <p className="text-[13px] text-muted">
+            <p className="text-sm text-muted">
               {alreadySent
                 ? 'A code was sent to this email less than a minute ago. Use the code from that email.'
                 : `Check your email for a code. It expires in ${CODE_MINUTES} minutes.`}
             </p>
-            <div className="flex items-center justify-between text-[14px]">
+            <div className="flex items-center justify-between text-sm">
               <button type="button" onClick={useDifferentEmail} className="min-h-11 text-muted hover:text-paper">
                 Different email
               </button>
@@ -123,7 +123,7 @@ export default function Login() {
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg border border-herb px-3 py-2 text-[14px] text-[#D98C7A]">
+          <p role="alert" className="rounded-lg border border-warn px-3 py-2 text-sm text-warnLight">
             {error}
           </p>
         )}

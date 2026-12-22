@@ -76,7 +76,7 @@ export function AddCustomStore({
         </div>
       </div>
       {error && (
-        <p role="alert" className={`mt-2 text-[13px] ${ERROR_TEXT}`}>
+        <p role="alert" className={`mt-2 text-sm ${ERROR_TEXT}`}>
           {error}
         </p>
       )}

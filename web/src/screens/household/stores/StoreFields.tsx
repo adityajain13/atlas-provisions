@@ -27,7 +27,7 @@ export function StoreAddress({ store: s, change }: { store: Store; change: Store
           if (e.key === 'Enter') save();
         }}
       />
-      <span className="mt-2 block text-[12px] text-muted">The branch you shop at, so you can tell stores apart.</span>
+      <span className="mt-2 block text-xs text-muted">The branch you shop at, so you can tell stores apart.</span>
     </label>
   );
 }
@@ -51,7 +51,7 @@ export function FlippNames({ store: s, change }: { store: Store; change: StoresU
   return (
     <div>
       <span className={eyebrow}>Names on Flipp</span>
-      <p className="mt-1 text-[12px] text-muted">Other names this store uses in flyers.</p>
+      <p className="mt-1 text-xs text-muted">Other names this store uses in flyers.</p>
       {names.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2">
           {names.map((n) => (

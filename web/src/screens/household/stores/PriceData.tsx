@@ -12,7 +12,7 @@ import { eyebrow, linkBtn } from '../../../components/ui';
 import { takesBranch } from '../../../lib/stores';
 
 /**
- * The store's price status in its row, after the chain: a dot (herb when fresh, amber when stale, a hollow ring when
+ * The store's price status in its row, after the chain: a dot (herb when fresh, faint when stale, a hollow ring when
  * nothing has been read) and the label from the small screens up. The dot's title and label give each source's detail.
  * Off stores and the first load show nothing.
  */
@@ -23,9 +23,9 @@ export function SyncStatus({ store, sync }: { store: Store; sync: StoreSyncMap |
   const label = storeSyncLabel(result, now);
   const detail = storeSyncDetail(result, now) || label;
   const dot =
-    result.state === 'fresh' ? 'bg-herb' : result.state === 'stale' ? 'bg-[#D9A55A]' : 'border border-muted';
+    result.state === 'fresh' ? 'bg-herb' : result.state === 'stale' ? 'bg-faint' : 'border border-muted';
   return (
-    <span className="ml-2 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap align-middle text-[12px] text-muted">
+    <span className="ml-2 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap align-middle text-xs text-muted">
       <span role="img" aria-label={detail} title={detail} className={`inline-block h-2 w-2 shrink-0 rounded-full ${dot}`} />
       <span className="hidden sm:inline">{label}</span>
     </span>
@@ -41,10 +41,10 @@ export function PriceData({ store, sync }: { store: Store; sync: StoreSyncMap | 
   const now = new Date();
   const result = storeSyncState(syncSourcesOf(sync[store.id] ?? {}), now);
   return (
-    <div className="border-t border-line2 pt-4">
+    <div className="border-t border-line pt-4">
       <p className={eyebrow}>Price data</p>
       {result.state === 'none' ? (
-        <div className="mt-2 space-y-1 text-[13px] text-muted">
+        <div className="mt-2 space-y-1 text-sm text-muted">
           <p>No prices read for this store yet.</p>
           <p>Refresh flyers above to read its flyer.</p>
           {takesBranch(store.id) && (
@@ -67,7 +67,7 @@ export function PriceData({ store, sync }: { store: Store; sync: StoreSyncMap | 
           )}
         </div>
       ) : (
-        <ul className="mt-2 space-y-1 text-[13px] text-muted">
+        <ul className="mt-2 space-y-1 text-sm text-muted">
           {result.parts.map((p) => (
             <li key={p.source}>{storeSyncPartLine(p, now)}</li>
           ))}

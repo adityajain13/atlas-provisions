@@ -231,8 +231,8 @@ export default function Plan() {
           <WeekSwitcher weekOf={weekOf} current={current} first={range.first} last={range.last} onChange={go} />
         </div>
         <section className="mt-10 border-t border-line pt-6">
-          <h2 className="font-display text-[24px] font-semibold tracking-[-0.01em] text-paper">Past weeks can&apos;t be planned</h2>
-          <p className="mt-2 text-[14px] text-muted">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-paper">Past weeks can&apos;t be planned</h2>
+          <p className="mt-2 text-sm text-muted">
             That week has already passed. You can still see what was planned for it.
           </p>
           <Link to={`/?week=${weekOf}`} className={`mt-6 ${secondaryBtn}`}>
@@ -252,7 +252,7 @@ export default function Plan() {
         <WeekSwitcher weekOf={weekOf} current={current} first={range.first} last={range.last} onChange={go} />
       </div>
       {hasPlan && (
-        <p className="mt-6 text-[13px] text-muted">
+        <p className="mt-6 text-sm text-muted">
           {existingNote(weekOf, current)} Generating replaces it.
         </p>
       )}
@@ -274,13 +274,13 @@ export default function Plan() {
       <Section title="Budget" className="lg:col-start-1 lg:row-start-1">
         <label className="block">
           <div className="flex items-baseline gap-1 border-b border-line pb-2">
-            <span className="text-[32px] font-semibold tabular-nums text-muted">$</span>
+            <span className="text-4xl font-semibold tabular-nums text-muted">$</span>
             <input
               type="number"
               inputMode="decimal"
               min={0}
               aria-label="Weekly budget"
-              className="w-full bg-transparent text-[32px] font-semibold tabular-nums text-paper focus:outline-none"
+              className="w-full bg-transparent text-4xl font-semibold tabular-nums text-paper focus:outline-none"
               value={budgetValue}
               onChange={(e) => setBudget(e.target.value)}
             />
@@ -291,7 +291,7 @@ export default function Plan() {
       <Section title="Cravings" className="lg:col-start-1 lg:row-start-2">
         <div className="flex flex-wrap gap-2">
           {cravings.map((c) => (
-            <span key={c} className={`${chipBase} gap-1 border-herb pl-4 pr-1 text-herbLight`}>
+            <span key={c} className={`${chipBase} gap-1 border-edge pl-4 pr-1 text-herbLight`}>
               {c}
               <button
                 type="button"
@@ -324,8 +324,8 @@ export default function Plan() {
         caption="Outlined in green: changed from your default this week. Tap a meal for its options."
         className="lg:col-start-2 lg:row-span-3 lg:row-start-1"
       >
-        {loadError && <p className="text-[14px] text-[#D98C7A]">Could not load household: {loadError}</p>}
-        {!household && !loadError && <p className="text-[14px] text-muted">Loading&hellip;</p>}
+        {loadError && <p className="text-sm text-warnLight">Could not load household: {loadError}</p>}
+        {!household && !loadError && <p className="text-sm text-muted">Loading&hellip;</p>}
         {household && (
           <SlotGrid
             label="Who's eating by day and meal"
@@ -347,9 +347,9 @@ export default function Plan() {
                   label: `${dayName}, fixed meal: ${fixed.name}${
                     changed ? (a.choice === 'plan' ? ', planned instead' : ', out') : ''
                   }`,
-                  content: <span className="text-center leading-[1.1]">{word}</span>,
+                  content: <span className="text-center leading-tight">{word}</span>,
                   className: `h-11 overflow-hidden lg:h-12 ${
-                    changed ? 'border-herb text-[10px] tracking-tight text-herbLight' : 'border-edge text-[11px] text-muted'
+                    changed ? 'border-herbEdge bg-herbDeep text-xs tracking-tight text-herbLight' : 'border-edge text-xs text-muted'
                   }`,
                 };
               }
@@ -359,11 +359,11 @@ export default function Plan() {
                 label: `${dayName}, ${headcountText(a.value)}${cap ? `, ${spokenCap(cap)}` : ''}`,
                 content: (
                   <>
-                    {a.value === 0 ? <span className="text-[13px] text-muted">Out</span> : a.value}
-                    {cap !== undefined && <span className="whitespace-nowrap text-[10px] leading-none text-muted">{formatTimeCap(cap)}</span>}
+                    {a.value === 0 ? <span className="text-sm text-muted">Out</span> : a.value}
+                    {cap !== undefined && <span className="whitespace-nowrap text-xs leading-none text-muted">{formatTimeCap(cap, 'compact')}</span>}
                   </>
                 ),
-                className: `h-11 flex-col text-[15px] lg:h-12 ${changed ? 'border-herb text-herbLight' : 'border-edge text-paper'}`,
+                className: `h-11 flex-col text-base lg:h-12 ${changed ? 'border-herbEdge bg-herbDeep text-herbLight' : 'border-edge text-paper'}`,
               };
             }}
             dayHeader={(day): SlotHeaderView => {
@@ -373,16 +373,16 @@ export default function Plan() {
                 content: (
                   <>
                     <span>{DAY_SHORT[day]}</span>
-                    <span className="text-[12px] text-paper">{date}</span>
+                    <span className="text-xs text-paper">{date}</span>
                   </>
                 ),
-                className: 'flex flex-col items-center rounded text-[11px] leading-tight text-muted hover:text-paper',
+                className: 'flex h-9 flex-col items-center justify-center rounded text-xs leading-tight text-muted hover:text-paper',
               };
             }}
             slotHeader={(slot): SlotHeaderView => ({
               label: `Set all ${PLURAL[slot]}`,
               content: SLOT_LABEL[slot],
-              className: 'flex items-center rounded text-left text-[12px] text-muted hover:text-paper',
+              className: 'flex items-center rounded text-left text-xs text-muted hover:text-paper',
             })}
             menu={(cells) => {
               const items = cells.map(attendanceCell);
@@ -404,7 +404,7 @@ export default function Plan() {
               const fixedCount = cells.filter((c) => fixedMealAt(c.day, c.slot)).length;
               if (fixedCount === 0 || fixedCount === cells.length) return null;
               return (
-                <span className="text-[13px] text-muted">
+                <span className="text-sm text-muted">
                   {fixedCount} fixed {fixedCount === 1 ? 'meal' : 'meals'} skipped
                 </span>
               );
@@ -420,8 +420,8 @@ export default function Plan() {
       </Section>
 
       <Section title="Options" className="lg:col-start-1 lg:row-start-3">
-        <label className="flex min-h-[48px] cursor-pointer items-center justify-between border-b border-line2">
-          <span className="text-[15px] text-paper">Use it up</span>
+        <label className="flex min-h-[48px] cursor-pointer items-center justify-between border-b border-line">
+          <span className="text-base text-paper">Use it up</span>
           <input
             type="checkbox"
             className="h-5 w-5"
@@ -431,9 +431,9 @@ export default function Plan() {
         </label>
         <Link
           to="/household"
-          className="flex min-h-[48px] items-center justify-between border-b border-line2"
+          className="flex min-h-[48px] items-center justify-between border-b border-line"
         >
-          <span className="text-[15px] text-paper">Variety rules</span>
+          <span className="text-base text-paper">Variety rules</span>
           <span className={eyebrow}>Edit in Household</span>
         </Link>
       </Section>
@@ -457,11 +457,11 @@ export default function Plan() {
           )}
         </button>
         {/* What the planner is doing. Empty when no plan is being made. */}
-        <p aria-live="polite" className="mt-2 min-h-[20px] text-[13px] text-muted lg:text-right">
+        <p aria-live="polite" className="mt-2 min-h-[20px] text-sm text-muted lg:text-right">
           {generating ? (progress ?? WAITING_TEXT) : ''}
         </p>
         {generateError && (
-          <p className="mt-3 rounded-md border border-herb px-4 py-3 text-[14px] text-muted">{generateError}</p>
+          <p className="mt-3 rounded-lg border border-warn px-4 py-3 text-sm text-warnLight">{generateError}</p>
         )}
       </div>
     </Page>

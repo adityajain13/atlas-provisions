@@ -26,7 +26,7 @@ export function BudgetSection({ h, update }: { h: Household; update: Update }) {
       <label className="block">
         <span className={eyebrow}>Budget per week</span>
         <div className="mt-2 flex items-center gap-2">
-          <span className="text-[15px] text-muted" aria-hidden="true">
+          <span className="text-base text-muted" aria-hidden="true">
             $
           </span>
           <input
@@ -41,7 +41,7 @@ export function BudgetSection({ h, update }: { h: Household; update: Update }) {
             onChange={(e) => onChange(e.target.value)}
           />
         </div>
-        {invalid && <span className={`mt-1 block text-[12px] ${ERROR_TEXT}`}>Enter an amount from $1 to $2,000.</span>}
+        {invalid && <span className={`mt-1 block text-xs ${ERROR_TEXT}`}>Enter an amount from $1 to $2,000.</span>}
       </label>
     </Section>
   );

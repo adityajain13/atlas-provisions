@@ -28,17 +28,17 @@ function StepRow({
   const serves = step.forMeals.map((id) => mealLabel(plan, id)).filter((x): x is string => x !== null);
   const when = showTime && step.time ? `${step.time[0]!.toUpperCase()}${step.time.slice(1)} · ` : '';
   return (
-    <li className="break-inside-avoid border-b border-line2 py-2.5">
+    <li className="break-inside-avoid border-b border-line py-2.5">
       <label className="flex cursor-pointer gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={done} onChange={() => onToggle(step.id)} />
         <span className="min-w-0 flex-1">
-          <span className={`block text-[15px] ${done ? 'text-muted line-through' : 'text-paper'}`}>{step.task}</span>
-          <span className="block text-[13px] text-muted">
+          <span className={`block text-base ${done ? 'text-muted line-through' : 'text-paper'}`}>{step.task}</span>
+          <span className="block text-sm text-muted">
             {when}
             {step.minutes} min{serves.length > 0 && ` · for ${serves.join(', ')}`}
           </span>
-          {step.storage && <span className="block text-[12px] text-muted">{storageSentence(step.storage)}</span>}
-          {step.useNote && <span className="block text-[12px] text-paper/80">{step.useNote}</span>}
+          {step.storage && <span className="block text-xs text-muted">{storageSentence(step.storage)}</span>}
+          {step.useNote && <span className="block text-xs text-paper/80">{step.useNote}</span>}
         </span>
       </label>
     </li>
@@ -58,7 +58,7 @@ function GroupBlock({
 }) {
   return (
     <div className="mb-5 last:mb-0">
-      <p className="text-[13px] font-medium text-paper">{group.label}</p>
+      <p className="text-sm font-medium text-paper">{group.label}</p>
       <ul className="mt-1.5">
         {group.steps.map((s) => (
           <StepRow key={s.id} plan={plan} step={s} ticked={ticked} onToggle={onToggle} showTime={false} />
@@ -84,13 +84,13 @@ export function PrepBoard({
   const days = [...new Set(groups.map((g) => g.day))];
 
   return (
-    <article className="rounded-lg border border-line2 p-5">
-      <h3 className="font-display font-semibold tracking-[-0.01em] text-paper text-[20px] leading-[1.25]">
+    <article className="rounded-lg border border-line p-5">
+      <h2 className="font-display font-semibold tracking-tight text-paper text-xl leading-tight">
         Prep &middot; {prep.totalMinutes} min
-      </h3>
-      <p className="mt-1 text-[12px] text-muted">Shared with everyone in your household.</p>
+      </h2>
+      <p className="mt-1 text-xs text-muted">Shared with everyone in your household.</p>
       {groups.length === 0 ? (
-        <p className="mt-3 text-[13px] text-muted">Nothing to prep ahead this week.</p>
+        <p className="mt-3 text-sm text-muted">Nothing to prep ahead this week.</p>
       ) : (
         <div
           className="mt-5 grid gap-x-8 gap-y-6"
@@ -132,9 +132,9 @@ export function PrepToday({
   const minutes = steps.reduce((sum, s) => sum + s.minutes, 0);
   return (
     <article className="border-t border-line pt-4">
-      <h3 className="font-display font-semibold tracking-[-0.01em] text-paper text-[20px] leading-[1.25]">
-        {heading} <span className="text-[14px] font-normal text-muted">&middot; {minutes} min</span>
-      </h3>
+      <h2 className="font-display font-semibold tracking-tight text-paper text-xl leading-tight">
+        {heading} <span className="text-sm font-normal text-muted">&middot; {minutes} min</span>
+      </h2>
       <ul className="mt-3">
         {steps.map((s) => (
           <StepRow key={s.id} plan={plan} step={s} ticked={ticked} onToggle={onToggle} showTime />

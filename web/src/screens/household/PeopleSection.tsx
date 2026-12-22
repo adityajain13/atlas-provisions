@@ -76,7 +76,7 @@ export function PeopleSection({ h, update }: { h: Household; update: Update }) {
 
   return (
     <Section title="People">
-      {h.people.length === 0 && <p className="text-[14px] text-muted">No one yet.</p>}
+      {h.people.length === 0 && <p className="text-sm text-muted">No one yet.</p>}
       <ul>
         {h.people.map((p) => (
           <li key={p.id}>
@@ -187,7 +187,7 @@ export function AllergyFields({ person, update }: { person: Person; update: Upda
             );
           })}
           {customs.map((a) => (
-            <span key={a} className={`${chipBase} gap-1 border-herb pl-4 pr-1 text-herbLight`}>
+            <span key={a} className={`${chipBase} gap-1 border-edge pl-4 pr-1 text-herbLight`}>
               {a}
               <button
                 type="button"

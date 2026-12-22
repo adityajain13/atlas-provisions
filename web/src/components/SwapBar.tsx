@@ -16,7 +16,7 @@ export default function SwapBar({
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur">
       <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4">
-        <p className="min-w-0 text-[14px] text-paper" aria-live="polite">
+        <p className="min-w-0 text-sm text-paper" aria-live="polite">
           {selectedMessage(selected)}
           {linked > 0 && <span className="text-muted"> · {linked} linked</span>}
         </p>

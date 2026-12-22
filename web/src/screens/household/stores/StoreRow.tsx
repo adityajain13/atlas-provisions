@@ -25,7 +25,7 @@ type RankControls = {
 
 // Hidden on phones, where they squeeze the store name; there the grip drags and the open row has Move buttons.
 const RANK_BTN =
-  'hidden sm:flex h-11 w-9 shrink-0 items-center justify-center rounded-md text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-30';
+  'hidden sm:flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-30';
 
 export function StoreRow({
   store: s,
@@ -116,7 +116,7 @@ export function StoreRow({
             aria-checked={shopping}
             aria-label={`Shop at ${s.name}`}
             onClick={() => patch({ enabled: !shopping })}
-            className="flex h-12 w-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
+            className="flex h-12 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
           >
             <span
               aria-hidden="true"
@@ -136,7 +136,7 @@ export function StoreRow({
       title={
         <span className="flex min-w-0 items-baseline">
           <span className={`min-w-0 truncate ${shopping ? 'text-paper' : 'text-muted'}`}>{s.name}</span>
-          {group && <span className="ml-2 shrink-0 text-[12px] text-muted">{group}</span>}
+          {group && <span className="ml-2 shrink-0 text-xs text-muted">{group}</span>}
           <SyncStatus store={s} sync={sync} />
         </span>
       }
@@ -144,7 +144,7 @@ export function StoreRow({
       wideTitle
       summary={
         s.priceMatches ? (
-          <span className="hidden rounded-full sm:inline-block border border-herb/40 px-2 py-0.5 text-[11px] text-herbLight">
+          <span className="hidden rounded-full sm:inline-block border border-line px-2 py-0.5 text-xs text-herbLight">
             Price-matches
           </span>
         ) : undefined
@@ -152,13 +152,13 @@ export function StoreRow({
       remove={{ label: 'Remove store', onClick: () => void remove() }}
     >
       <div className="flex items-center justify-between gap-4 sm:hidden">
-        <span className="text-[15px] text-paper">Rank {rank.index + 1} of {rank.count}</span>
+        <span className="text-base text-paper">Rank {rank.index + 1} of {rank.count}</span>
         <span className="flex gap-2">
           <button
             type="button"
             disabled={rank.index === 0}
             onClick={() => rank.onMove(-1)}
-            className="h-11 rounded-lg border border-edge px-4 text-[14px] text-paper disabled:opacity-30"
+            className="h-11 rounded-lg border border-edge px-4 text-sm text-paper disabled:opacity-30"
           >
             Move up
           </button>
@@ -166,7 +166,7 @@ export function StoreRow({
             type="button"
             disabled={rank.index === rank.count - 1}
             onClick={() => rank.onMove(1)}
-            className="h-11 rounded-lg border border-edge px-4 text-[14px] text-paper disabled:opacity-30"
+            className="h-11 rounded-lg border border-edge px-4 text-sm text-paper disabled:opacity-30"
           >
             Move down
           </button>
@@ -174,8 +174,8 @@ export function StoreRow({
       </div>
       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
         <span className="min-w-0">
-          <span className="block text-[15px] text-paper">Price-matches</span>
-          <span className="block text-[12px] text-muted">Show price-match hints for this store.</span>
+          <span className="block text-base text-paper">Price-matches</span>
+          <span className="block text-xs text-muted">Show price-match hints for this store.</span>
         </span>
         <input
           type="checkbox"
@@ -195,7 +195,7 @@ export function StoreRow({
         <StoreAddress store={s} change={change} />
       )}
       {s.id === TNT_STORE_ID && (
-        <div id="tnt-sync" className="mt-6 border-t border-line2 pt-4">
+        <div id="tnt-sync" className="mt-6 border-t border-line pt-4">
           <TntSync onDone={onSynced} />
         </div>
       )}

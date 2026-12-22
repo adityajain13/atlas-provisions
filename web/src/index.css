@@ -2,30 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Colour tokens as RGB triplets, read by the tailwind colours. Dark is the default. Black (AMOLED) is set per device
-   from Household or the sidebar, by data-theme on <html>: true black ink, and darker surfaces with the borders kept
-   visible. Paper, muted, faint and herb stay the same, so text keeps its contrast. */
+/* Colour tokens as RGB triplets, read by the tailwind colours. Values match the Atlas design system (DESIGN.md in
+   atlas-finances), so both apps share one palette. Dark is the default. Black (AMOLED) is set per device from Household
+   or the sidebar, by data-theme on <html>: true black ink and darker surfaces, with the edges kept visible. Text and
+   herb tokens stay the same in both themes, so text keeps its contrast. */
 :root {
-  --ink: 14 14 12;
-  --paper: 237 232 223;
-  --muted: 154 148 138;
-  --faint: 119 113 106;
-  --line: 42 40 36;
-  --line2: 31 29 26;
-  --edge: 46 43 39;
-  --field: 23 22 20;
-  --chip: 42 40 36;
-  --herb: 125 180 108;
-  --herbLight: 156 203 141;
+  /* The page background. */
+  --ink: 15 17 16;
+  /* Cards, panels, menus and dialogs: one step above the page. */
+  --surface: 23 26 24;
+  /* Dividers and card outlines. Non-interactive only. */
+  --line: 38 42 39;
+  /* Same as line. Kept for existing classes; prefer line. */
+  --line2: 38 42 39;
+  /* Outline of anything pressable or typeable: buttons, chips, toggles, inputs, selects, store rows that open. */
+  --edge: 61 68 63;
+  /* Inside of a text box or select: a lighter fill than the page. */
+  --field: 34 38 36;
+  /* Former chip background. Now the same as field; prefer field. */
+  --chip: 34 38 36;
+  /* Main text. */
+  --paper: 236 235 230;
+  /* Labels and secondary text. */
+  --muted: 169 172 165;
+  /* Fine print and placeholders. */
+  --faint: 143 146 139;
+  /* Herb: the main action, money in, under budget, the current choice. */
+  --herb: 143 196 141;
+  /* Herb light: links and active navigation, herb as text. */
+  --herbLight: 179 220 177;
+  /* Herb deep: the quiet filled version, for a pressed filter or a good-news panel. */
+  --herbDeep: 29 42 29;
+  /* Herb edge: the outline of the herb-deep fill. */
+  --herbEdge: 58 90 57;
+  /* Red: over budget, owed, errors and deletes. Fills destructive buttons and bars. */
+  --warn: 224 108 117;
+  /* Warn light: red as text (the red text rule). */
+  --warnLight: 240 149 156;
+  /* Background of an over-budget panel. */
+  --panelWarn: 31 22 23;
+  /* Outline of an over-budget panel. */
+  --edgeWarn: 74 42 46;
+  /* Background of an over-budget row or cell. */
+  --rowWarn: 42 29 31;
+  /* Muted text on an over-budget surface. */
+  --mutedWarn: 184 156 159;
 }
 
 :root[data-theme='black'] {
+  /* True black page; cards and fields step up in small increments. */
   --ink: 0 0 0;
-  --field: 10 10 10;
+  --surface: 10 10 10;
+  --field: 22 22 22;
   --chip: 22 22 22;
-  --line: 28 28 28;
-  --line2: 20 20 20;
-  --edge: 38 38 38;
+  --line: 31 31 31;
+  --line2: 31 31 31;
+  /* Same outline as Dark, so pressable controls stay visible on black. */
+  --edge: 61 68 63;
 }
 
 @layer base {
@@ -50,6 +83,80 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+
+  /* Avoids a single word alone on the last line of a paragraph. */
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* Pop-ups. Every native dialog takes the class "sheet": a bottom sheet below 1024px, and a centred panel from 1024px.
+   The dialog scrolls and its inner ".sheet-panel" holds the card. The card is inside the dialog, not the dialog itself,
+   so a click on the padding is not a click on the backdrop, which closes the dialog. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+dialog.sheet {
+  @apply fixed inset-x-0 bottom-0 top-auto m-0 h-fit max-h-[75dvh] w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-transparent p-0 text-paper;
+}
+
+dialog.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.sheet-panel {
+  @apply rounded-t-2xl border border-b-0 border-line bg-surface px-5 pt-5;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  dialog.sheet {
+    @apply inset-0 m-auto max-h-[92vh] w-[calc(100%-32px)] max-w-[520px];
+  }
+
+  .sheet-panel {
+    @apply rounded-2xl border-b;
+  }
+}
+
+@media (max-width: 1023px) {
+  dialog.sheet[open] {
+    animation: sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  dialog.sheet[open]::backdrop,
+  .sheet-fade {
+    animation: sheet-fade 200ms ease-out;
+  }
+
+  /* Phone menus that are not native dialogs (the Plan grid's menus) slide up the same way. */
+  .sheet-up {
+    animation: sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet[open],
+  dialog.sheet[open]::backdrop,
+  .sheet-up,
+  .sheet-fade {
+    animation: none;
+  }
 }
 
 /* Meal swap: the cards being replaced while the planner works. Still for people who ask for less motion. */
@@ -63,7 +170,7 @@
 }
 
 .skeleton {
-  background-image: linear-gradient(90deg, transparent 0%, rgba(237, 232, 223, 0.07) 50%, transparent 100%);
+  background-image: linear-gradient(90deg, transparent 0%, rgb(var(--paper) / 0.07) 50%, transparent 100%);
   background-size: 200% 100%;
   animation: atlas-shimmer 1.4s linear infinite;
 }

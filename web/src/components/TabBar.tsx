@@ -18,7 +18,7 @@ export default function TabBar() {
             to={t.to}
             end={t.end}
             className={({ isActive }) =>
-              `flex min-h-[56px] min-w-[64px] flex-1 flex-col items-center justify-center gap-1 pt-1.5 text-[11px] ${
+              `flex min-h-[56px] min-w-[64px] flex-1 flex-col items-center justify-center gap-1 pt-1.5 text-xs ${
                 isActive ? 'text-paper' : 'text-muted'
               }`
             }

@@ -27,8 +27,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
               to={t.to}
               end={t.end}
               className={({ isActive }) =>
-                `flex h-11 items-center gap-3 rounded-lg px-3 text-[14px] ${RING} ${
-                  isActive ? 'bg-chip text-paper' : 'text-muted hover:text-paper'
+                `flex h-11 items-center gap-3 rounded-lg px-3 text-sm ${RING} ${
+                  isActive ? 'bg-field text-paper' : 'text-muted hover:text-paper'
                 }`
               }
             >
@@ -40,7 +40,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <Link
           to={`/plan?week=${addWeeks(planWeekOf(new Date()), 1)}`}
-          className={`mt-6 flex h-11 items-center justify-center rounded-lg bg-herb text-[14px] font-medium text-ink hover:bg-herbLight ${RING} focus-visible:ring-offset-2 focus-visible:ring-offset-ink`}
+          className={`mt-6 flex h-11 items-center justify-center rounded-lg bg-herb text-sm font-medium text-ink hover:bg-herbLight ${RING} focus-visible:ring-offset-2 focus-visible:ring-offset-ink`}
         >
           Plan next week
         </Link>
@@ -48,7 +48,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <AppearanceControl className="mt-auto px-3 pt-4" />
 
         {email && (
-          <div className="mt-6 px-3 pt-4 text-[12px] text-muted">
+          <div className="mt-6 px-3 pt-4 text-xs text-muted">
             <p className="truncate">Signed in as {email}</p>
             <button
               type="button"

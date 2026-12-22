@@ -10,16 +10,16 @@ import { type Update } from './ui';
 export function AllergiesSection({ h }: { h: Household }) {
   return (
     <Section title="Allergies" caption="Hard block. A plan with these is never shown.">
-      {h.people.length === 0 && <p className="text-[14px] text-muted">Add people first.</p>}
+      {h.people.length === 0 && <p className="text-sm text-muted">Add people first.</p>}
       <ul>
         {h.people.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-center gap-2 border-b border-line2 py-3">
-            <span className="mr-2 min-w-[72px] text-[15px] text-paper">{p.name}</span>
+          <li key={p.id} className="flex flex-wrap items-center gap-2 border-b border-line py-3">
+            <span className="mr-2 min-w-[72px] text-base text-paper">{p.name}</span>
             {p.allergies.length === 0 ? (
-              <span className="text-[13px] text-muted">None</span>
+              <span className="text-sm text-muted">None</span>
             ) : (
               p.allergies.map((a) => (
-                <span key={a} className="rounded-full border border-herb px-3 py-1 text-[13px] text-herbLight">
+                <span key={a} className="rounded-full border border-line px-3 py-1 text-sm text-herbLight">
                   {a}
                 </span>
               ))
@@ -53,7 +53,7 @@ export function EquipmentSection({ h, update }: { h: Household; update: Update }
     <Section title="Equipment">
       <ul className="grid grid-cols-2 gap-x-4 lg:grid-cols-3">
         {h.equipment.map((e) => (
-          <li key={e.id} className="flex min-h-[48px] items-center justify-between gap-1 border-b border-line2">
+          <li key={e.id} className="flex min-h-[48px] items-center justify-between gap-1 border-b border-line">
             <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2">
               <input
                 type="checkbox"
@@ -66,7 +66,7 @@ export function EquipmentSection({ h, update }: { h: Household; update: Update }
                   }))
                 }
               />
-              <span className="truncate text-[14px] text-paper">{e.name}</span>
+              <span className="truncate text-sm text-paper">{e.name}</span>
             </label>
             <button
               type="button"

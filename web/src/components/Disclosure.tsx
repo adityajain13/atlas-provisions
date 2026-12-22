@@ -29,7 +29,7 @@ type Props = {
 
 // Inputs inside a panel sit on the page colour so they read as fields, not as part of the card.
 const FIELDS_IN_PANEL =
-  "[&_input:not([type=checkbox])]:bg-ink [&_select]:bg-ink";
+  "[&_input:not([type=checkbox])]:bg-field [&_select]:bg-field";
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb";
@@ -94,7 +94,7 @@ export function Disclosure({
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggle}
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-md text-left text-[14px] text-herb ${FOCUS_RING} ${
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg text-left text-sm text-herb ${FOCUS_RING} ${
         desktopAlwaysOpen ? "lg:hidden" : ""
       }`}
     >
@@ -109,7 +109,7 @@ export function Disclosure({
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggle}
-      className={`flex items-center gap-3 text-left transition-colors hover:bg-chip/40 ${FOCUS_RING} ${
+      className={`flex items-center gap-3 text-left transition-colors hover:bg-field/40 ${FOCUS_RING} ${
         lead
           ? "min-h-12 min-w-0 flex-1 py-1 pl-1 pr-3"
           : "min-h-[52px] w-full px-3"
@@ -124,9 +124,9 @@ export function Disclosure({
               : "max-w-[55%] shrink-0"
         }`}
       >
-        <span className="block truncate text-[16px] text-paper">{title}</span>
+        <span className="block truncate text-base text-paper">{title}</span>
         {detail && (
-          <span className="block truncate text-[13px] text-muted">
+          <span className="block truncate text-sm text-muted">
             {detail}
           </span>
         )}
@@ -135,8 +135,8 @@ export function Disclosure({
         <span
           className={
             wideTitle
-              ? "min-w-0 flex-1 truncate text-right text-[13px] text-muted sm:flex-none sm:shrink-0 sm:whitespace-nowrap"
-              : "min-w-0 flex-1 truncate text-right text-[13px] text-muted"
+              ? "min-w-0 flex-1 truncate text-right text-sm text-muted sm:flex-none sm:shrink-0 sm:whitespace-nowrap"
+              : "min-w-0 flex-1 truncate text-right text-sm text-muted"
           }
         >
           {summary}
@@ -148,24 +148,24 @@ export function Disclosure({
 
   const body = compact ? (
     <div
-      className={`mt-2 rounded-lg border border-line2 bg-field/60 p-3 ${FIELDS_IN_PANEL}`}
+      className={`mt-2 rounded-lg border border-line bg-surface p-3 ${FIELDS_IN_PANEL}`}
     >
       {children}
     </div>
   ) : (
     <>
       <div
-        className={`space-y-5 border-t border-line2 p-4 lg:p-5 ${FIELDS_IN_PANEL}`}
+        className={`space-y-5 border-t border-line p-4 lg:p-5 ${FIELDS_IN_PANEL}`}
       >
         {children}
       </div>
       {!noFooter && (
-        <div className="flex items-center justify-between gap-3 border-t border-line2 px-4 py-3 lg:px-5">
+        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 lg:px-5">
           {remove ? (
             <button
               type="button"
               onClick={remove.onClick}
-              className="min-h-11 text-[14px] text-[#D98C7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
+              className="min-h-11 text-sm text-warnLight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
             >
               {remove.label}
             </button>
@@ -175,7 +175,7 @@ export function Disclosure({
           <button
             type="button"
             onClick={done}
-            className={`inline-flex h-11 items-center justify-center rounded-lg border border-herb px-5 text-[14px] font-medium text-herbLight ${FOCUS_RING}`}
+            className={`inline-flex h-11 items-center justify-center rounded-lg border border-edge px-5 text-sm font-medium text-herbLight ${FOCUS_RING}`}
           >
             Done
           </button>
@@ -198,8 +198,8 @@ export function Disclosure({
   const rootCls = compact
     ? ""
     : open
-      ? "my-2 rounded-xl border border-edge bg-field"
-      : "border-b border-line2";
+      ? "my-2 rounded-xl border border-line bg-surface"
+      : "border-b border-line";
 
   return (
     <div className={rootCls}>

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useScrollLock } from './scrollLock';
 
 export type ConfirmOptions = {
   title: string;
@@ -73,13 +74,13 @@ export function useConfirmChoice(): AskFn {
 }
 
 const CANCEL_BTN =
-  'flex h-11 items-center justify-center rounded-lg border border-edge px-4 text-[14px] text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb';
+  'flex h-11 items-center justify-center rounded-lg border border-edge px-4 text-sm text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb';
 
 const CONFIRM_BTN =
-  'flex h-11 items-center justify-center rounded-lg bg-herb px-4 text-[14px] font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herbLight';
+  'flex h-11 items-center justify-center rounded-lg bg-herb px-4 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herbLight';
 
 const DANGER_BTN =
-  'flex h-11 items-center justify-center rounded-lg border border-[#5A2E28] bg-transparent px-4 text-[14px] font-medium text-[#E5806F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5806F]';
+  'flex h-11 items-center justify-center rounded-lg border border-warn bg-transparent px-4 text-sm font-medium text-warnLight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb';
 
 function ConfirmDialog({ request, onDone }: { request: ConfirmOptions; onDone: (answer: ConfirmAnswer) => void }) {
   const [checked, setChecked] = useState(request.checkbox?.checked === true);
@@ -89,6 +90,7 @@ function ConfirmDialog({ request, onDone }: { request: ConfirmOptions; onDone: (
   // The control that had focus before the dialog opened; focus returns there on close.
   const trigger = useRef<Element | null>(typeof document !== 'undefined' ? document.activeElement : null);
   const danger = request.danger === true;
+  useScrollLock();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -115,19 +117,19 @@ function ConfirmDialog({ request, onDone }: { request: ConfirmOptions; onDone: (
       onClick={(e) => {
         if (e.target === ref.current) onDone({ ok: false, checked });
       }}
-      className="m-auto w-[calc(100%-32px)] max-w-[380px] bg-transparent p-0 backdrop:bg-black/60"
+      className="sheet"
     >
-      <div className="rounded-xl border border-edge bg-field p-6">
-        <h2 id="confirm-title" className="font-display font-semibold tracking-[-0.01em] text-paper text-[20px] leading-[1.25]">
+      <div className="sheet-panel">
+        <h2 id="confirm-title" className="font-display font-semibold tracking-tight text-paper text-xl leading-tight">
           {request.title}
         </h2>
         {request.message && (
-          <p id="confirm-message" className="mt-2 text-[14px] leading-[1.5] text-muted">
+          <p id="confirm-message" className="mt-2 text-sm leading-normal text-muted">
             {request.message}
           </p>
         )}
         {request.checkbox && (
-          <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-[14px] text-paper">
+          <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-paper">
             <input
               type="checkbox"
               className="h-5 w-5 shrink-0"

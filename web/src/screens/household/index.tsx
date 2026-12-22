@@ -36,16 +36,16 @@ export default function HouseholdScreen() {
       <button
         type="button"
         onClick={() => navigate('/setup')}
-        className="mt-6 flex min-h-11 w-full items-center justify-between gap-4 rounded-lg border border-line2 px-4 text-left text-[14px] text-paper hover:border-herb"
+        className="mt-6 flex min-h-11 w-full items-center justify-between gap-4 rounded-lg border border-edge px-4 text-left text-sm text-paper hover:bg-line/30"
       >
-        <span>Setup guide &mdash; walk through everything again</span>
+        <span>Setup guide: walk through everything again</span>
         <span aria-hidden="true" className="text-herb">
           &rarr;
         </span>
       </button>
 
-      {loadError && <p className={`mt-6 text-[14px] ${ERROR_TEXT}`}>Could not load: {loadError}</p>}
-      {!h && !loadError && <p className="mt-10 text-[14px] text-muted">Loading&hellip;</p>}
+      {loadError && <p className={`mt-6 text-sm ${ERROR_TEXT}`}>Could not load: {loadError}</p>}
+      {!h && !loadError && <p className="mt-10 text-sm text-muted">Loading&hellip;</p>}
 
       {h && (
         <div className="lg:mt-10 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
@@ -88,7 +88,7 @@ function SessionRow() {
   const { state, signOut } = useSession();
   if (state.status !== 'in') return null;
   return (
-    <p className="mt-10 border-t border-line pt-4 text-[13px] text-muted lg:hidden">
+    <p className="mt-10 border-t border-line pt-4 text-sm text-muted lg:hidden">
       Signed in as {state.email} ·{' '}
       <button type="button" onClick={() => void signOut()} className="text-herb">
         Sign out

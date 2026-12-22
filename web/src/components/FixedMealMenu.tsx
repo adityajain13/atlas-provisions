@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useScrollLock } from './scrollLock';
 
 /** What a fixed meal does in one week: served as set, replaced by a plan, or the eater is out. */
 export type FixedChoice = 'keep' | 'plan' | 'out';
@@ -31,6 +32,8 @@ export function FixedMealMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  // A phone sheet holds the page still behind it. The desktop popover closes on scroll instead.
+  useScrollLock();
 
   // Desktop: beside the cell. Below it when it fits, else above, else pinned to the screen.
   useLayoutEffect(() => {
@@ -107,13 +110,13 @@ export function FixedMealMenu({
   }
 
   const panel = desktop
-    ? 'fixed z-30 w-72 rounded-xl border border-edge bg-field shadow-lg'
-    : 'fixed inset-x-0 bottom-0 z-30 rounded-t-2xl border border-b-0 border-edge bg-field pb-[env(safe-area-inset-bottom)]';
+    ? 'fixed z-30 w-72 rounded-xl border border-line bg-surface shadow-lg'
+    : 'sheet-up fixed inset-x-0 bottom-0 z-30 flex max-h-[75dvh] flex-col overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)]';
   const rowH = desktop ? 'h-10' : 'h-11';
 
   return (
     <>
-      {!desktop && <div aria-hidden="true" className="fixed inset-0 z-20 bg-black/60" />}
+      {!desktop && <div aria-hidden="true" className="sheet-fade fixed inset-0 z-20 bg-black/60" />}
       <div
         ref={ref}
         role="dialog"
@@ -124,7 +127,7 @@ export function FixedMealMenu({
       >
         {!desktop && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-full bg-edge" />}
         <div className="px-4 pb-2 pt-3">
-          <p className="text-[15px] font-medium text-paper">{title}</p>
+          <p className="text-base font-medium text-paper">{title}</p>
         </div>
         <div role="menu" aria-label="Fixed meal this week" className="pb-1">
           {OPTIONS.map((o) => {
@@ -137,7 +140,7 @@ export function FixedMealMenu({
                 aria-checked={on}
                 data-fixed-item
                 onClick={() => onPick(o.value)}
-                className={`flex ${rowH} w-full items-center justify-between px-4 text-left text-[15px] hover:bg-chip/50 focus-visible:bg-chip/60 focus-visible:outline-none ${
+                className={`flex ${rowH} w-full items-center justify-between px-4 text-left text-base hover:bg-field/50 focus-visible:bg-field/60 focus-visible:outline-none ${
                   on ? 'text-herbLight' : 'text-paper'
                 }`}
               >

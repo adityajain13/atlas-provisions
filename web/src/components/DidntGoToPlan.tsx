@@ -18,17 +18,17 @@ export function StatusBanner({ status, busy, onClear }: { status: MealStatus; bu
   const label = markLabel(status) ?? (status.guests ? null : 'Kept as planned');
   const guests = guestsLine(status);
   return (
-    <div className="mt-4 flex items-start justify-between gap-4 rounded-lg border border-edge px-4 py-3">
-      <div className="min-w-0 text-[14px]">
+    <div className="mt-4 flex items-start justify-between gap-4 rounded-lg border border-line px-4 py-3">
+      <div className="min-w-0 text-sm">
         {label && <p className={status.status === 'skipped' ? 'text-muted' : 'text-herbLight'}>{label}</p>}
-        {guests && <p className="mt-1 text-[13px] text-muted">{guests}</p>}
-        {status.note && <p className="mt-1 text-[13px] text-muted">{status.note}</p>}
+        {guests && <p className="mt-1 text-sm text-muted">{guests}</p>}
+        {status.note && <p className="mt-1 text-sm text-muted">{status.note}</p>}
       </div>
       <button
         type="button"
         onClick={onClear}
         disabled={busy}
-        className="h-11 shrink-0 px-2 text-[14px] text-herbLight outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-40"
+        className="h-11 shrink-0 px-2 text-sm text-herbLight outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-40"
       >
         Clear
       </button>
@@ -87,7 +87,7 @@ export default function DidntGoToPlan({
       aria-label={label}
       disabled={disabled || busy}
       onClick={onStep}
-      className="flex h-11 w-11 items-center justify-center rounded-full border border-edge text-[18px] text-paper outline-none hover:border-muted focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-40"
+      className="flex h-11 w-11 items-center justify-center rounded-full border border-edge text-lg text-paper outline-none hover:bg-line/30 focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-40"
     >
       {label === 'One fewer guest' ? '−' : '+'}
     </button>
@@ -95,7 +95,7 @@ export default function DidntGoToPlan({
 
   return (
     <section className="mt-8 border-t border-line pt-4">
-      <h3 className="font-display text-[20px] font-semibold tracking-[-0.01em] text-paper">Didn&apos;t go to plan?</h3>
+      <h3 className="font-display text-xl font-semibold tracking-tight text-paper">Didn&apos;t go to plan?</h3>
 
       <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="What happened">
         {PANELS.map((p) => {
@@ -107,8 +107,8 @@ export default function DidntGoToPlan({
               aria-expanded={open}
               disabled={busy}
               onClick={() => setPanel(open ? null : p.id)}
-              className={`min-h-11 rounded-md border px-2 text-[13px] leading-tight outline-none focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-40 ${
-                open ? 'border-herb text-herbLight' : 'border-edge text-paper hover:border-muted'
+              className={`min-h-11 rounded-lg border px-2 text-sm leading-tight outline-none focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-40 ${
+                open ? 'border-herbEdge bg-herbDeep text-herbLight' : 'border-edge text-paper hover:bg-line/30'
               }`}
             >
               {p.label}
@@ -141,7 +141,7 @@ export default function DidntGoToPlan({
             if (trimmedMade) onMark({ status: 'replaced', madeName: trimmedMade });
           }}
         >
-          <label htmlFor="made-name" className="block text-[13px] text-muted">
+          <label htmlFor="made-name" className="block text-sm text-muted">
             What did you make?
           </label>
           <div className="flex gap-2">
@@ -163,10 +163,10 @@ export default function DidntGoToPlan({
       {panel === 'guests' && (
         <div className="mt-3 space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <span className="text-[14px] text-paper">Guests</span>
+            <span className="text-sm text-paper">Guests</span>
             <div role="group" aria-label="Number of guests" className="flex items-center gap-3">
               {stepButton('One fewer guest', () => setCount((n) => Math.max(1, n - 1)), count <= 1)}
-              <span aria-live="polite" className="min-w-[2ch] text-center text-[16px] tabular-nums text-paper">
+              <span aria-live="polite" className="min-w-[2ch] text-center text-base tabular-nums text-paper">
                 {count}
               </span>
               {stepButton('One more guest', () => setCount((n) => Math.min(GUEST_MAX, n + 1)), count >= GUEST_MAX)}
@@ -174,7 +174,7 @@ export default function DidntGoToPlan({
           </div>
 
           <fieldset>
-            <legend className="text-[13px] text-muted">Allergies</legend>
+            <legend className="text-sm text-muted">Allergies</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {[...ALLERGEN_PRESETS, ...customAllergies].map((a) => {
                 const on = allergies.includes(a);
@@ -213,7 +213,7 @@ export default function DidntGoToPlan({
           </fieldset>
 
           <div>
-            <label htmlFor="guest-note" className="block text-[13px] text-muted">
+            <label htmlFor="guest-note" className="block text-sm text-muted">
               Note (optional)
             </label>
             <input
@@ -256,7 +256,7 @@ export default function DidntGoToPlan({
         </div>
       )}
 
-      {error && <p className="mt-3 text-[13px] text-[#D98C7A]">{error}</p>}
+      {error && <p className="mt-3 text-sm text-warnLight">{error}</p>}
     </section>
   );
 }

@@ -63,13 +63,13 @@ export function CuisinesSection({ h, update }: { h: Household; update: Update })
                     return (
                       <li
                         key={c.key}
-                        className="grid grid-cols-1 items-center gap-2 border-b border-line2 py-2 sm:min-h-[44px] sm:grid-cols-[minmax(0,1fr)_304px] sm:gap-x-4 sm:py-1"
+                        className="grid grid-cols-1 items-center gap-2 border-b border-line py-2 sm:min-h-[44px] sm:grid-cols-[minmax(0,1fr)_304px] sm:gap-x-4 sm:py-1"
                       >
-                        <span className="min-w-0 text-[15px] text-paper">{c.label}</span>
+                        <span className="min-w-0 text-base text-paper">{c.label}</span>
                         <div
                           role="group"
                           aria-label={`${c.label}: how often`}
-                          className="grid h-9 grid-cols-4 gap-0.5 rounded-lg border border-edge p-0.5"
+                          className="grid h-11 grid-cols-4 gap-0.5 rounded-lg border border-edge p-0.5"
                         >
                           {CUISINE_LEVELS.map((l) => {
                             const on = level === l;
@@ -79,7 +79,7 @@ export function CuisinesSection({ h, update }: { h: Household; update: Update })
                                 type="button"
                                 aria-pressed={on}
                                 onClick={() => set(c.key, l)}
-                                className={`h-full rounded-md px-0.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
+                                className={`h-full rounded-lg px-0.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
                                   on ? 'bg-herb font-medium text-ink' : 'text-muted'
                                 }`}
                               >

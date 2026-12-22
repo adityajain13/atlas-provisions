@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { primaryBtn, secondaryBtn } from './ui';
+import { useScrollLock } from './scrollLock';
 import type { PantryChoice } from '../lib/mealStatus';
 
 // The dialogs that follow a skipped or made-instead meal. Both are native <dialog>s, as the swap confirmation is.
@@ -8,6 +9,7 @@ import type { PantryChoice } from '../lib/mealStatus';
 function Modal({ id, title, summary, onCancel, children }: { id: string; title: string; summary?: string; onCancel: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const trigger = useRef<Element | null>(typeof document !== 'undefined' ? document.activeElement : null);
+  useScrollLock();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -32,14 +34,14 @@ function Modal({ id, title, summary, onCancel, children }: { id: string; title: 
       onClick={(e) => {
         if (e.target === ref.current) onCancel();
       }}
-      className="m-auto w-[calc(100%-32px)] max-w-[420px] bg-transparent p-0 backdrop:bg-black/60"
+      className="sheet"
     >
-      <div className="max-h-[calc(100vh-48px)] overflow-y-auto rounded-xl border border-edge bg-field p-6">
-        <h2 id={`${id}-title`} className="font-display text-[20px] font-semibold leading-[1.25] tracking-[-0.01em] text-paper">
+      <div className="sheet-panel">
+        <h2 id={`${id}-title`} className="font-display text-xl font-semibold leading-tight tracking-tight text-paper">
           {title}
         </h2>
         {summary && (
-          <p id={`${id}-summary`} className="mt-2 text-[14px] leading-[1.5] text-muted">
+          <p id={`${id}-summary`} className="mt-2 text-sm leading-normal text-muted">
             {summary}
           </p>
         )}
@@ -110,10 +112,10 @@ export function PantryDialog({
       summary="They will be kept in the pantry until their use-by date, and the planner uses them first."
       onCancel={onCancel}
     >
-      <ul className="mt-5 divide-y divide-line2 border-y border-line2">
+      <ul className="mt-5 divide-y divide-line border-y border-line">
         {choices.map((c) => (
           <li key={c.ingredientId}>
-            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-2 text-[14px]">
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-2 text-sm">
               <span className="flex min-w-0 items-center gap-3">
                 <input
                   type="checkbox"
@@ -128,7 +130,7 @@ export function PantryDialog({
           </li>
         ))}
       </ul>
-      {error && <p className="mt-3 text-[13px] text-[#D98C7A]">Could not add to the pantry: {error}</p>}
+      {error && <p className="mt-3 text-sm text-warnLight">Could not add to the pantry: {error}</p>}
       <div className="mt-6 flex justify-end gap-2">
         <button type="button" onClick={onCancel} disabled={busy} className={secondaryBtn}>
           Not now

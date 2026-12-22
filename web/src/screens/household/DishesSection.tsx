@@ -27,7 +27,7 @@ export function DishesSection({ h, update }: { h: Household; update: Update }) {
   return (
     <Section title="Dishes I don't want" caption="Meals like these won't be planned, whatever they're called.">
       {h.avoidDishes.length === 0 ? (
-        <p className="text-[14px] text-muted">None yet.</p>
+        <p className="text-sm text-muted">None yet.</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {h.avoidDishes.map((d) => (

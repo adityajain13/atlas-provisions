@@ -4,6 +4,7 @@ import { addBtn, eyebrow, fieldCls, linkBtn } from '../../../components/ui';
 import { takesBranch, groupPresets, presetsNotInList, storeFromPreset } from '../../../lib/stores';
 
 import { type StoresUpdate } from '../ui';
+import { useScrollLock } from '../../../components/scrollLock';
 import { AddCustomStore } from './AddCustomStore';
 import { FindBranch } from './FindBranch';
 
@@ -22,6 +23,7 @@ export function StorePicker({
   postalCode?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useScrollLock(open);
   const [query, setQuery] = useState('');
   const [added, setAdded] = useState<string | null>(null);
   const [addressFor, setAddressFor] = useState<string | null>(null);
@@ -67,12 +69,13 @@ export function StorePicker({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-0 inset-x-0 bottom-0 top-auto h-fit w-full max-w-none bg-transparent p-0 backdrop:bg-black/60 lg:m-auto lg:inset-0 lg:h-fit lg:w-[calc(100%-32px)] lg:max-w-[480px] [&_input:not([type=checkbox])]:bg-ink"
+      className="sheet [&_input:not([type=checkbox])]:bg-field"
     >
-      <div className="flex max-h-[85vh] flex-col rounded-t-2xl border border-b-0 border-edge bg-field lg:max-h-[80vh] lg:rounded-xl lg:border-b">
+      {/* Fixed height on a phone, so the sheet opens at full size before its rows are shown. The list scrolls inside. */}
+      <div className="flex min-h-[75dvh] max-h-[75dvh] flex-col rounded-t-2xl border border-b-0 border-line bg-surface lg:min-h-0 lg:max-h-[92vh] lg:rounded-2xl lg:border-b">
         <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-edge lg:hidden" />
         <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-3 lg:pt-5">
-          <h2 id="store-picker-title" className="font-display text-[20px] font-semibold tracking-[-0.01em] text-paper">
+          <h2 id="store-picker-title" className="font-display text-xl font-semibold tracking-tight text-paper">
             Add a store
           </h2>
           <button type="button" onClick={onClose} className={linkBtn}>
@@ -80,14 +83,14 @@ export function StorePicker({
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
-          <p role="status" aria-live="polite" className="h-5 pt-2 text-[13px] text-herbLight">
+          <p role="status" aria-live="polite" className="h-5 pt-2 text-sm text-herbLight">
             {added ?? ''}
           </p>
 
           {/* Mounted only while open, so a search from an earlier visit does not show again. */}
           {open && <FindBranch stores={stores} change={change} postalCode={postalCode} onAdded={setAdded} />}
 
-          <div className="mt-6 border-t border-line2 pt-4">
+          <div className="mt-6 border-t border-line pt-4">
             <p className={eyebrow}>Chains</p>
             <input
               type="text"
@@ -100,7 +103,7 @@ export function StorePicker({
           </div>
 
           {groups.length === 0 && (
-            <p className="mt-4 text-[14px] text-muted">
+            <p className="mt-4 text-sm text-muted">
               {notListed.length === 0 ? 'Every store we know about is already in your list.' : `No stores match "${query.trim()}".`}
             </p>
           )}
@@ -112,9 +115,9 @@ export function StorePicker({
                   const needsAddress = !takesBranch(p.id);
                   const typing = addressFor === p.id;
                   return (
-                    <li key={p.id} className="border-b border-line2">
+                    <li key={p.id} className="border-b border-line">
                       <div className="flex min-h-12 items-center justify-between gap-3">
-                        <span className="min-w-0 truncate text-[15px] text-paper">{p.name}</span>
+                        <span className="min-w-0 truncate text-base text-paper">{p.name}</span>
                         <span className="flex shrink-0 items-center gap-2">
                           {needsAddress && (
                             <button
@@ -125,7 +128,7 @@ export function StorePicker({
                                 setAddressFor(typing ? null : p.id);
                                 setAddressText('');
                               }}
-                              className={`${linkBtn} text-[13px]`}
+                              className={`${linkBtn} text-sm`}
                             >
                               With address
                             </button>
@@ -134,7 +137,7 @@ export function StorePicker({
                             type="button"
                             aria-label={`Add ${p.name}`}
                             onClick={() => addPreset(p)}
-                            className="h-11 shrink-0 rounded-lg border border-herb px-4 text-[14px] text-herbLight"
+                            className="h-11 shrink-0 rounded-lg border border-edge px-4 text-sm text-herbLight"
                           >
                             Add
                           </button>
@@ -168,7 +171,7 @@ export function StorePicker({
             </div>
           ))}
 
-          <div className="mt-6 border-t border-line2 pt-4">
+          <div className="mt-6 border-t border-line pt-4">
             <p className={eyebrow}>Not listed?</p>
             <AddCustomStore stores={stores} change={change} onAdded={setAdded} />
           </div>

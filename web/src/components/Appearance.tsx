@@ -13,7 +13,7 @@ export function AppearanceControl({ className = '' }: { className?: string }) {
 
   return (
     <div className={className}>
-      <p className={eyebrow}>Appearance · This device</p>
+      <p className={eyebrow}>Appearance</p>
       <div role="group" aria-label="Appearance" className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-edge p-1">
         {THEMES.map((t) => {
           const on = theme === t;
@@ -23,7 +23,7 @@ export function AppearanceControl({ className = '' }: { className?: string }) {
               type="button"
               aria-pressed={on}
               onClick={() => choose(t)}
-              className={`h-9 rounded-md text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
+              className={`h-9 rounded-lg text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
                 on ? 'bg-herb font-medium text-ink' : 'text-muted hover:text-paper'
               }`}
             >

@@ -16,7 +16,7 @@ import { useConfirm } from './ConfirmDialog';
 import { useSaveStatus } from './SaveStatus';
 import { eyebrow, linkBtn, secondaryBtn } from './ui';
 
-const ERROR_TEXT = 'text-[#D98C7A]';
+const ERROR_TEXT = 'text-warnLight';
 /** The store preset id of T&T. */
 export const TNT_STORE_ID = 'tt-supermarket';
 /** The extension's README on GitHub: how to install it. */
@@ -306,19 +306,19 @@ export function TntSync({ onDone }: { onDone?: () => void }) {
   return (
     <div>
       <span className={eyebrow}>T&amp;T prices</span>
-      <p className="mt-2 text-[15px] text-paper">T&amp;T prices sync from your browser.</p>
-      <span className="block text-[12px] text-muted">{statusError ? 'Could not load the last sync' : lastSyncedLine(status)}</span>
+      <p className="mt-2 text-base text-paper">T&amp;T prices sync from your browser.</p>
+      <span className="block text-xs text-muted">{statusError ? 'Could not load the last sync' : lastSyncedLine(status)}</span>
 
       {detected ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button type="button" onClick={syncNow} disabled={running} className={`${secondaryBtn} disabled:opacity-40`}>
             {running ? 'Syncing…' : 'Sync T&T prices'}
           </button>
-          {running && progress && <span className="text-[13px] text-muted">{syncProgressLine(progress)}</span>}
-          {running && !progress && <span className="text-[13px] text-muted">Starting the sync in your browser…</span>}
+          {running && progress && <span className="text-sm text-muted">{syncProgressLine(progress)}</span>}
+          {running && !progress && <span className="text-sm text-muted">Starting the sync in your browser…</span>}
         </div>
       ) : (
-        <p className="mt-3 text-[13px] text-muted">
+        <p className="mt-3 text-sm text-muted">
           {SYNC_INSTALL_LINE}{' '}
           <a href={EXTENSION_README_URL} target="_blank" rel="noopener noreferrer" className="text-herb underline-offset-2 hover:underline">
             How to install it
@@ -326,23 +326,23 @@ export function TntSync({ onDone }: { onDone?: () => void }) {
         </p>
       )}
 
-      {outcome && <p className="mt-3 text-[13px] text-paper">{outcome}</p>}
-      {outcomeError && <p className={`mt-3 text-[13px] ${ERROR_TEXT}`}>{outcomeError}</p>}
+      {outcome && <p className="mt-3 text-sm text-paper">{outcome}</p>}
+      {outcomeError && <p className={`mt-3 text-sm ${ERROR_TEXT}`}>{outcomeError}</p>}
 
       <div className="mt-5">
         <span className={eyebrow}>Devices</span>
         {keys.length === 0 ? (
-          <p className="mt-2 text-[13px] text-muted">No sync keys yet. The first sync from a browser makes one for it.</p>
+          <p className="mt-2 text-sm text-muted">No sync keys yet. The first sync from a browser makes one for it.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-line2">
+          <ul className="mt-2 divide-y divide-line">
             {keys.map((row) => (
               <li key={row.id} className="flex items-center justify-between gap-4 py-2">
                 <span className="min-w-0">
-                  <span className="block text-[14px] text-paper">
+                  <span className="block text-sm text-paper">
                     {row.label}
-                    {row.id === thisBrowserId && <span className="ml-2 text-[12px] text-herbLight">This browser</span>}
+                    {row.id === thisBrowserId && <span className="ml-2 text-xs text-herbLight">This browser</span>}
                   </span>
-                  <span className="block text-[12px] text-muted">{lastUsedLine(row.lastUsedAt)}</span>
+                  <span className="block text-xs text-muted">{lastUsedLine(row.lastUsedAt)}</span>
                 </span>
                 <button type="button" onClick={() => void revoke(row)} className={linkBtn}>
                   Revoke
@@ -362,7 +362,7 @@ export function TntSync({ onDone }: { onDone?: () => void }) {
                 value={bookmarkLabel}
                 onChange={(e) => setBookmarkLabel(e.target.value)}
                 maxLength={40}
-                className="mt-2 w-full rounded-lg border border-edge bg-transparent px-3 py-2 text-[14px] text-paper"
+                className="mt-2 w-full rounded-lg border border-edge bg-field px-3 py-2 text-sm text-paper"
               />
             </label>
             <div>
@@ -373,13 +373,13 @@ export function TntSync({ onDone }: { onDone?: () => void }) {
 
             {bookmark && (
               <div className="space-y-3">
-                <p className={`text-[13px] ${ERROR_TEXT}`}>{BOOKMARK_WARNING}</p>
-                <p className="text-[13px] text-muted">On a computer, drag this link to the bookmarks bar.</p>
+                <p className={`text-sm ${ERROR_TEXT}`}>{BOOKMARK_WARNING}</p>
+                <p className="text-sm text-muted">On a computer, drag this link to the bookmarks bar.</p>
                 <a
                   ref={(el) => {
                     if (el) el.setAttribute('href', bookmark);
                   }}
-                  className="inline-block rounded-lg border border-herb/50 px-4 py-2 text-[14px] text-herbLight"
+                  className="inline-block rounded-lg border border-edge px-4 py-2 text-sm text-herbLight"
                 >
                   Sync T&amp;T prices
                 </a>
@@ -388,7 +388,7 @@ export function TntSync({ onDone }: { onDone?: () => void }) {
                     {copied ? 'Copied' : 'Copy bookmark code'}
                   </button>
                 </div>
-                <ol className="list-decimal space-y-1 pl-5 text-[13px] text-muted">
+                <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
                   <li>Copy the code.</li>
                   <li>
                     Bookmark any page in Safari, then edit the bookmark: name it &quot;Sync T&amp;T prices&quot; and paste the code as

@@ -25,6 +25,7 @@ import { ReturnIcon } from './Icons';
 import { searchIngredients } from './IngredientPicker';
 import DidntGoToPlan, { StatusBanner } from './DidntGoToPlan';
 import { fieldCls } from './ui';
+import { useScrollLock } from './scrollLock';
 
 export const RATING_OPTIONS: { value: RatingKind; label: string }[] = [
   { value: 'up', label: 'Liked' },
@@ -33,10 +34,10 @@ export const RATING_OPTIONS: { value: RatingKind; label: string }[] = [
 ];
 
 export const TAG_TONE: Record<ViewTag['kind'], string> = {
-  craving: 'border-herb text-herbLight',
-  cuisine: 'border-edge text-muted',
-  deal: 'border-[#3A3631] text-[#C9C3B8]',
-  leftover: 'border-edge text-muted',
+  craving: 'border-line text-herbLight',
+  cuisine: 'border-line text-muted',
+  deal: 'border-edge text-muted',
+  leftover: 'border-line text-muted',
 };
 
 type Props = {
@@ -162,15 +163,8 @@ export default function MealDetail({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // A sheet holds the page still behind it, and gives the page back when it closes.
-  useEffect(() => {
-    if (!sheet) return;
-    const before = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = before;
-    };
-  }, [sheet]);
+  // The page behind holds still while the meal is open, on a phone and on the desktop panel alike.
+  useScrollLock();
 
   // Tab goes round the sheet's controls and does not reach the page behind it.
   function keepFocusIn(e: ReactKeyboardEvent<HTMLDivElement>) {
@@ -198,16 +192,16 @@ export default function MealDetail({
 
   const body = (
     <>
-        <h2 id="meal-detail-title" className="mt-4 font-display text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] text-paper">
+        <h2 id="meal-detail-title" className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-paper">
           {meal.name}
         </h2>
-        <p className="mt-2 text-[14px] text-muted">
+        <p className="mt-2 text-sm text-muted">
           {meal.fixed ? 'Fixed meal' : meal.detail}
           {cost && <span> &middot; {cost}</span>}
         </p>
 
         {meal.leftover && (
-          <p className="mt-3 flex items-center gap-2 text-[14px] text-herbLight">
+          <p className="mt-3 flex items-center gap-2 text-sm text-herbLight">
             <ReturnIcon size={16} />
             {meal.leftover.from ? (
               <span>
@@ -219,7 +213,7 @@ export default function MealDetail({
           </p>
         )}
         {meal.makes && (
-          <p className="mt-2 text-[14px] text-muted">
+          <p className="mt-2 text-sm text-muted">
             Makes{' '}
             {meal.makes.map((r, i) => (
               <Fragment key={r.id}>
@@ -235,7 +229,7 @@ export default function MealDetail({
         {meal.tags.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
             {meal.tags.map((t) => (
-              <span key={`${t.kind}-${t.text}`} className={`rounded-full border px-2.5 py-1 text-[12px] ${TAG_TONE[t.kind]}`}>
+              <span key={`${t.kind}-${t.text}`} className={`rounded-full border px-2.5 py-1 text-xs ${TAG_TONE[t.kind]}`}>
                 {t.text}
               </span>
             ))}
@@ -252,8 +246,8 @@ export default function MealDetail({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onRate(opt.value)}
-                  className={`h-11 rounded-md border text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-herb ${
-                    on ? 'border-herb text-herbLight' : 'border-edge text-muted hover:text-paper'
+                  className={`h-11 rounded-lg border text-sm outline-none focus-visible:ring-2 focus-visible:ring-herb ${
+                    on ? 'border-herbEdge bg-herbDeep text-herbLight' : 'border-edge text-muted hover:text-paper'
                   }`}
                 >
                   {opt.label}
@@ -262,30 +256,30 @@ export default function MealDetail({
             })}
           </div>
         )}
-        {ratingError && <p className="mt-3 text-[13px] text-[#D98C7A]">Could not save rating: {ratingError}</p>}
+        {ratingError && <p className="mt-3 text-sm text-warnLight">Could not save rating: {ratingError}</p>}
 
         {onSwap && (
-          <button type="button" onClick={onSwap} className="mt-4 flex h-11 shrink-0 items-center justify-center rounded-lg border border-edge text-[14px] text-paper outline-none hover:border-muted focus-visible:ring-2 focus-visible:ring-herb">
+          <button type="button" onClick={onSwap} className="mt-4 flex h-11 shrink-0 items-center justify-center rounded-lg border border-edge text-sm text-paper outline-none hover:bg-line/30 focus-visible:ring-2 focus-visible:ring-herb">
             Swap this meal
           </button>
         )}
 
         {planned && planned.ingredients.length > 0 && (
           <section className="mt-8 border-t border-line pt-4">
-            <h3 className="font-display font-semibold tracking-[-0.01em] text-paper text-[20px]">Ingredients</h3>
+            <h3 className="font-display font-semibold tracking-tight text-paper text-xl">Ingredients</h3>
             <ul className="mt-3">
               {planned.ingredients.map((ing) => {
                 const name = INGREDIENT_BY_ID[ing.ingredientId]?.name ?? ing.ingredientId;
                 const change = mealId ? changes[mealId]?.[ing.ingredientId] : undefined;
                 const open = openIngredient === ing.ingredientId;
                 return (
-                  <li key={ing.ingredientId} className="border-b border-line2 py-2 text-[14px]">
+                  <li key={ing.ingredientId} className="border-b border-line py-2 text-sm">
                     <div className="flex items-baseline justify-between gap-4">
                       <span className="min-w-0">
                         <span className={change?.kind === 'skipped' ? 'text-muted line-through' : 'text-paper'}>{name}</span>
-                        {change?.kind === 'skipped' && <span className="block text-[12px] text-muted">Skipped</span>}
+                        {change?.kind === 'skipped' && <span className="block text-xs text-muted">Skipped</span>}
                         {change?.kind === 'replaced' && (
-                          <span className="block text-[12px] text-herbLight">Replaced with {change.replacement}</span>
+                          <span className="block text-xs text-herbLight">Replaced with {change.replacement}</span>
                         )}
                       </span>
                       <span className="flex shrink-0 items-baseline gap-3">
@@ -298,7 +292,7 @@ export default function MealDetail({
                             aria-expanded={open}
                             aria-label={`Changes for ${name}`}
                             onClick={() => setOpenIngredient(open ? null : ing.ingredientId)}
-                            className="rounded px-1 text-[13px] text-muted underline underline-offset-2 outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb"
+                            className="-my-3 inline-flex min-h-11 items-center rounded px-1 text-sm text-muted underline underline-offset-2 outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb"
                           >
                             Changes
                           </button>
@@ -319,7 +313,7 @@ export default function MealDetail({
                 );
               })}
             </ul>
-            {changeError && <p className="mt-3 text-[13px] text-[#D98C7A]">{changeError}</p>}
+            {changeError && <p className="mt-3 text-sm text-warnLight">{changeError}</p>}
           </section>
         )}
 
@@ -335,10 +329,10 @@ export default function MealDetail({
 
         {!planned && fixedIngredients && fixedIngredients.length > 0 && (
           <section className="mt-8 border-t border-line pt-4">
-            <h3 className="font-display font-semibold tracking-[-0.01em] text-paper text-[20px]">Ingredients</h3>
+            <h3 className="font-display font-semibold tracking-tight text-paper text-xl">Ingredients</h3>
             <ul className="mt-3">
               {fixedIngredients.map((ing, i) => (
-                <li key={`${ing.name}-${i}`} className="flex items-baseline justify-between gap-4 border-b border-line2 py-2 text-[14px]">
+                <li key={`${ing.name}-${i}`} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
                   <span className="min-w-0 text-paper">{ing.name}</span>
                   <span className="shrink-0 text-muted">{fixedAmount(ing)}</span>
                 </li>
@@ -349,19 +343,19 @@ export default function MealDetail({
 
         {planned && planned.steps.length > 0 && (
           <section className="mt-8 border-t border-line pt-4">
-            <h3 className="font-display font-semibold tracking-[-0.01em] text-paper text-[20px]">Steps</h3>
+            <h3 className="font-display font-semibold tracking-tight text-paper text-xl">Steps</h3>
             <ol className="mt-3 space-y-3">
               {stepsAnnotated.map((step, i) => (
                 <li
                   key={i}
-                  className={`flex gap-3 text-[14px] leading-[1.5] ${step.wholeStepSkipped ? 'text-muted' : 'text-paper'}`}
+                  className={`flex gap-3 text-sm leading-normal ${step.wholeStepSkipped ? 'text-muted' : 'text-paper'}`}
                 >
                   <span className="w-5 shrink-0 text-muted">{i + 1}.</span>
                   <span className="min-w-0">
                     {step.wholeStepSkipped ? (
                       <>
                         <span className="line-through">{planned.steps[i]}</span>
-                        <span className="ml-2 text-[12px] text-muted">Skipped</span>
+                        <span className="ml-2 text-xs text-muted">Skipped</span>
                       </>
                     ) : (
                       step.segments.map((seg, j) => <StepText key={j} segment={seg} />)
@@ -391,11 +385,11 @@ export default function MealDetail({
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="flex h-11 items-center rounded-md px-2 text-[15px] text-paper outline-none hover:text-herbLight focus-visible:ring-2 focus-visible:ring-herb"
+            className="flex h-11 items-center rounded-lg px-2 text-base text-paper outline-none hover:text-herbLight focus-visible:ring-2 focus-visible:ring-herb"
           >
             &larr; Back
           </button>
-          <p className="min-w-0 truncate text-[11px] uppercase tracking-[0.14em] text-muted">
+          <p className="min-w-0 truncate text-xs uppercase tracking-wider text-muted">
             {DAY_LONG[day]} &middot; {SLOT_LABEL[meal.slot]} &middot; {meal.who}
           </p>
         </div>
@@ -411,10 +405,10 @@ export default function MealDetail({
         role="dialog"
         aria-modal="true"
         aria-labelledby="meal-detail-title"
-        className="relative flex h-full w-[460px] max-w-full flex-col overflow-y-auto border-l border-line bg-ink p-8"
+        className="relative flex h-full w-[460px] max-w-full flex-col overflow-y-auto border-l border-line bg-surface p-8"
       >
         <div className="flex items-start justify-between gap-4">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-muted">
+          <p className="text-xs uppercase tracking-wider text-muted">
             {DAY_LONG[day]} &middot; {SLOT_LABEL[meal.slot]} &middot; {meal.who}
           </p>
           <button
@@ -422,7 +416,7 @@ export default function MealDetail({
             type="button"
             onClick={onClose}
             aria-label="Close meal details"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-[18px] text-muted outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-lg text-muted outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb"
           >
             &times;
           </button>
@@ -463,12 +457,12 @@ function IngredientChange({
   const saveText = text.trim();
 
   const option = (on: boolean) =>
-    `h-11 rounded-md border px-3 text-left text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-herb ${
-      on ? 'border-herb text-herbLight' : 'border-edge text-paper hover:border-muted'
+    `h-11 rounded-lg border px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-herb ${
+      on ? 'border-herbEdge bg-herbDeep text-herbLight' : 'border-edge text-paper hover:bg-line/30'
     }`;
 
   return (
-    <div className="mt-2 space-y-2 rounded-lg border border-line2 p-3" role="group" aria-label={`Changes for ${name}`}>
+    <div className="mt-2 space-y-2 rounded-lg border border-line p-3" role="group" aria-label={`Changes for ${name}`}>
       <div className="grid grid-cols-3 gap-2">
         <button type="button" aria-pressed={!current} className={option(!current)} onClick={() => { setReplacing(false); onClear(); }}>
           As planned
@@ -501,7 +495,7 @@ function IngredientChange({
               type="button"
               disabled={!saveText}
               onClick={() => onChange({ kind: 'replaced', replacement: saveText })}
-              className="h-11 shrink-0 rounded-md border border-herb px-4 text-[14px] text-herbLight outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-herb"
+              className="h-11 shrink-0 rounded-lg border border-edge px-4 text-sm text-herbLight outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-herb"
             >
               Save
             </button>
@@ -513,7 +507,7 @@ function IngredientChange({
                   <button
                     type="button"
                     onClick={() => onChange({ kind: 'replaced', replacement: i.name })}
-                    className="h-9 rounded-full border border-edge px-3 text-[13px] text-paper outline-none hover:border-muted focus-visible:ring-2 focus-visible:ring-herb"
+                    className="h-9 rounded-full border border-edge px-3 text-sm text-paper outline-none hover:bg-line/30 focus-visible:ring-2 focus-visible:ring-herb"
                   >
                     {i.name}
                   </button>
@@ -556,7 +550,7 @@ function MealLink({ reference, onOpen }: { reference: MealRef; onOpen: (id: stri
     <button
       type="button"
       onClick={() => onOpen(reference.id)}
-      className="text-paper underline underline-offset-2 hover:text-herbLight"
+      className="-my-3 inline-flex min-h-11 items-center text-paper underline underline-offset-2 hover:text-herbLight"
     >
       {reference.label}
     </button>

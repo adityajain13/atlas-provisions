@@ -16,7 +16,7 @@ import { IngredientPicker } from './IngredientPicker';
 import { ctaBtn, eyebrow, fieldCls, linkBtn, secondaryBtn } from './ui';
 import { useSaveStatus } from './SaveStatus';
 
-const ERROR_TEXT = 'text-[#D98C7A]';
+const ERROR_TEXT = 'text-warnLight';
 
 /** One line on the confirm step. `cost` is what the line really cost, tax and tip included. */
 interface Row {
@@ -188,20 +188,20 @@ export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
             Scan receipt
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPhoto} />
           </label>
-          <p className="mt-2 text-center text-[12px] text-muted">Photograph a receipt to record prices and add food to the pantry.</p>
+          <p className="mt-2 text-center text-xs text-muted">Photograph a receipt to record prices and add food to the pantry.</p>
         </div>
       )}
 
       {phase.kind === 'reading' && (
         <div className="py-6">
-          <h2 className="font-display font-semibold tracking-[-0.01em] text-paper text-[22px]">Reading receipt&hellip;</h2>
-          <p className="mt-2 text-[13px] text-muted">Claude is reading every line. This takes a few seconds.</p>
+          <h2 className="font-display font-semibold tracking-tight text-paper text-2xl">Reading receipt&hellip;</h2>
+          <p className="mt-2 text-sm text-muted">Claude is reading every line. This takes a few seconds.</p>
         </div>
       )}
 
       {phase.kind === 'error' && (
-        <div className="rounded-lg border border-herb px-4 py-3">
-          <p className="text-[14px] text-muted">{phase.message}</p>
+        <div className="rounded-lg border border-herbEdge bg-herbDeep px-4 py-3">
+          <p className="text-sm text-muted">{phase.message}</p>
           <div className="mt-3 flex gap-3">
             {photo && (
               <button type="button" className={secondaryBtn} onClick={() => read(photo)}>
@@ -217,7 +217,7 @@ export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
 
       {phase.kind === 'saved' && (
         <div className="rounded-lg border border-edge px-4 py-3">
-          <p className="text-[14px] text-paper">
+          <p className="text-sm text-paper">
             Recorded {phase.result.prices} prices and {phase.result.pantryItems} pantry items.
           </p>
           <button type="button" className={`${linkBtn} mt-1`} onClick={startAgain}>
@@ -228,8 +228,8 @@ export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
 
       {phase.kind === 'confirm' && (
         <div>
-          <h2 className="font-display font-semibold tracking-[-0.01em] text-paper text-[22px]">Check the receipt</h2>
-          <p className="mt-1 text-[13px] text-muted">Lines marked Check were matched by guess. Fix anything that is wrong.</p>
+          <h2 className="font-display font-semibold tracking-tight text-paper text-2xl">Check the receipt</h2>
+          <p className="mt-1 text-sm text-muted">Lines marked Check were matched by guess. Fix anything that is wrong.</p>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <label className="block">
@@ -261,9 +261,9 @@ export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
               />
             ))}
           </ul>
-          {rows.length === 0 && <p className="mt-4 text-[14px] text-muted">No lines were read from this receipt.</p>}
+          {rows.length === 0 && <p className="mt-4 text-sm text-muted">No lines were read from this receipt.</p>}
 
-          <div className="mt-6 space-y-1.5 border-t border-line pt-4 text-[14px]">
+          <div className="mt-6 space-y-1.5 border-t border-line pt-4 text-sm">
             <div className="flex justify-between">
               <span className="text-muted">Receipt total</span>
               <span className="text-paper">{money(total ?? sumAll)}</span>
@@ -274,11 +274,11 @@ export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
             </div>
           </div>
 
-          {saveError && <p className={`mt-4 text-[13px] ${ERROR_TEXT}`}>Could not save: {saveError}</p>}
+          {saveError && <p className={`mt-4 text-sm ${ERROR_TEXT}`}>Could not save: {saveError}</p>}
           <button type="button" disabled={!canSave} onClick={save} className={`${ctaBtn} mt-4`}>
             Save
           </button>
-          {!qtyOk && included.length > 0 && <p className="mt-2 text-[13px] text-muted">Every included line needs a quantity above zero.</p>}
+          {!qtyOk && included.length > 0 && <p className="mt-2 text-sm text-muted">Every included line needs a quantity above zero.</p>}
         </div>
       )}
     </section>
@@ -302,7 +302,7 @@ function LineRow({
   const check = row.confidence < LOW_CONFIDENCE;
 
   return (
-    <li className={`mb-2 border-b border-line2 pb-3 ${check ? 'rounded-md border border-herb px-3 pt-3' : 'pt-1'}`}>
+    <li className={`mb-2 border-b border-line pb-3 ${check ? 'rounded-lg border border-herbEdge px-3 pt-3' : 'pt-1'}`}>
       <div className="flex items-start gap-3">
         <input
           type="checkbox"
@@ -314,11 +314,11 @@ function LineRow({
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="truncate text-[15px] text-paper">{row.name}</p>
-            <span className="shrink-0 text-[14px] text-paper">{money(row.cost)}</span>
+            <p className="truncate text-base text-paper">{row.name}</p>
+            <span className="shrink-0 text-sm text-paper">{money(row.cost)}</span>
           </div>
-          {row.original && row.original !== row.name && <p className="text-[12px] text-muted">{row.original}</p>}
-          {check && <span className="mt-1 inline-block rounded-full border border-herb px-2 py-0.5 text-[11px] text-herbLight">Check</span>}
+          {row.original && row.original !== row.name && <p className="text-xs text-muted">{row.original}</p>}
+          {check && <span className="mt-1 inline-block rounded-full border border-line px-2 py-0.5 text-xs text-herbLight">Check</span>}
 
           {picking ? (
             <div className="mt-2 space-y-2">
@@ -329,7 +329,7 @@ function LineRow({
             </div>
           ) : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => onPicking(true)} className="min-h-11 rounded-md border border-edge px-3 text-[13px] text-paper">
+              <button type="button" onClick={() => onPicking(true)} className="min-h-11 rounded-lg border border-edge px-3 text-sm text-paper">
                 {ing ? ing.name : 'Choose ingredient'}
               </button>
               {ing && (
@@ -344,8 +344,8 @@ function LineRow({
                     value={row.qtyText}
                     onChange={(e) => onPatch({ qtyText: e.target.value })}
                   />
-                  <span className="text-[13px] text-muted">{unitLabel(ing.baseUnit)}</span>
-                  <label className="flex min-h-11 items-center gap-2 text-[13px] text-muted">
+                  <span className="text-sm text-muted">{unitLabel(ing.baseUnit)}</span>
+                  <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
                     <input
                       type="checkbox"
                       className="h-5 w-5"

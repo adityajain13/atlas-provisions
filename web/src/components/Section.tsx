@@ -13,10 +13,10 @@ export function Section({ title, caption, action, children, className = '' }: Se
   return (
     <section className={`mt-10 border-t border-line pt-4 lg:mt-0 ${className}`}>
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-display font-semibold tracking-[-0.01em] text-paper text-[22px]">{title}</h2>
+        <h2 className="font-display font-semibold tracking-tight text-paper text-2xl">{title}</h2>
         {action}
       </div>
-      {caption && <p className="mt-1 text-[13px] text-muted">{caption}</p>}
+      {caption && <p className="mt-1 text-sm text-muted">{caption}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );

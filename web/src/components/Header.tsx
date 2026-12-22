@@ -17,7 +17,7 @@ export function Brand() {
   return (
     <div className="flex items-center gap-2.5">
       <Logo size={20} className="shrink-0 text-herb" />
-      <span className="text-[12px] uppercase tracking-[0.18em] text-muted">Atlas Provisions</span>
+      <span className="text-xs uppercase tracking-wider text-muted">Atlas Provisions</span>
     </div>
   );
 }
@@ -29,11 +29,11 @@ export function Header({ title, subtitle, action, status, size = 'md', desktopBr
         <Brand />
         {action}
       </div>
-      {subtitle && <p className="mt-6 text-[13px] text-muted lg:mt-0">{subtitle}</p>}
+      {subtitle && <p className="mt-6 text-sm text-muted lg:mt-0">{subtitle}</p>}
       <div className={status ? 'lg:flex lg:items-baseline lg:gap-4' : undefined}>
         <h1
-          className={`${subtitle ? 'mt-2 lg:mt-1' : 'mt-6 lg:mt-0'} font-display font-semibold tracking-[-0.02em] text-paper lg:text-[44px] lg:leading-[1.05] ${
-            size === 'lg' ? 'text-[40px] leading-[1.08]' : 'text-[36px] leading-[1.1]'
+          className={`${subtitle ? 'mt-2 lg:mt-1' : 'mt-6 lg:mt-0'} font-display font-semibold tracking-tight text-paper lg:text-5xl lg:leading-tight ${
+            'text-4xl leading-tight'
           }`}
         >
           {title}

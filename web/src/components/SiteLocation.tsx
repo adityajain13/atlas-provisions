@@ -5,7 +5,7 @@ import { eyebrow, fieldCls, linkBtn, secondaryBtn } from './ui';
 
 type StoresUpdate = (fn: (stores: Store[]) => Store[]) => void;
 
-const ERROR_TEXT = 'text-[#D98C7A]';
+const ERROR_TEXT = 'text-warnLight';
 const SEARCH_DELAY_MS = 300;
 const MIN_QUERY = 2;
 /** The nearest locations listed under the search before anything is typed. */
@@ -105,7 +105,7 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
     return (
       <div>
         <span className={eyebrow}>Location for regular prices</span>
-        <p className="mt-2 text-[13px] text-muted">Regular prices aren&apos;t available for this store yet.</p>
+        <p className="mt-2 text-sm text-muted">Regular prices aren&apos;t available for this store yet.</p>
       </div>
     );
   }
@@ -151,7 +151,7 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
 
       {picked && !choosing ? (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <span className="min-w-0 text-[15px] text-paper">{picked.label}</span>
+          <span className="min-w-0 text-base text-paper">{picked.label}</span>
           <span className="flex shrink-0 gap-4">
             <button type="button" onClick={() => setEditing(true)} className={linkBtn}>
               Change
@@ -163,7 +163,7 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
         </div>
       ) : (
         <div className="mt-2">
-          <p className="text-[12px] text-muted">
+          <p className="text-xs text-muted">
             Search for the {chainName} near you by street, city or postal code. Its shelf prices are read for that store.
           </p>
           <div className="mt-3 flex gap-2">
@@ -183,32 +183,32 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
             )}
           </div>
 
-          {searching && <p className="mt-2 text-[12px] text-muted">Searching&hellip;</p>}
-          {searchError && <p className={`mt-2 text-[13px] ${ERROR_TEXT}`}>{searchError}</p>}
+          {searching && <p className="mt-2 text-xs text-muted">Searching&hellip;</p>}
+          {searchError && <p className={`mt-2 text-sm ${ERROR_TEXT}`}>{searchError}</p>}
           {noLocations && (
-            <p className="mt-2 text-[13px] text-muted">
+            <p className="mt-2 text-sm text-muted">
               {`Store locations for ${chainName} aren't available from Loblaw's site. Enter the store number instead.`}
             </p>
           )}
-          {nearby && shown.length > 0 && !searching && <p className="mt-3 text-[12px] text-muted">Nearest to {near}</p>}
+          {nearby && shown.length > 0 && !searching && <p className="mt-3 text-xs text-muted">Nearest to {near}</p>}
           {searchable && !searching && !searchError && !unsupported && found.length === 0 && (
-            <p className="mt-2 text-[13px] text-muted">
+            <p className="mt-2 text-sm text-muted">
               {nearby
                 ? `No ${chainName} locations near ${near}. Search by street, city or postal code.`
                 : `No ${chainName} locations match. Try a city or the first letters of the postal code.`}
             </p>
           )}
           {searchable && shown.length > 0 && (
-            <ul className="mt-2 divide-y divide-line2 overflow-hidden rounded-lg border border-edge">
+            <ul className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line">
               {shown.map((loc) => (
                 <li key={loc.storeId}>
                   <button
                     type="button"
                     onClick={() => choose(loc)}
-                    className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left text-[14px] text-paper hover:bg-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
+                    className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-paper hover:bg-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
                   >
                     <span className="min-w-0 truncate">{loc.label}</span>
-                    <span className="flex shrink-0 gap-3 text-[12px] text-muted">
+                    <span className="flex shrink-0 gap-3 text-xs text-muted">
                       {loc.distanceKm !== undefined && <span>{kmLabel(loc.distanceKm)}</span>}
                       {loc.postalCode && <span>{loc.postalCode}</span>}
                     </span>
@@ -217,7 +217,7 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
               ))}
             </ul>
           )}
-          {approx && shown.length > 0 && !searching && <p className="mt-2 text-[12px] text-muted">Distances are approximate.</p>}
+          {approx && shown.length > 0 && !searching && <p className="mt-2 text-xs text-muted">Distances are approximate.</p>}
 
           {!showNumber && (
             <button type="button" onClick={() => setNumberOpen(true)} className={`${linkBtn} mt-2`}>
@@ -226,7 +226,7 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
           )}
           {showNumber && (
             <div className="mt-4">
-              <label htmlFor={numberId} className="block text-[13px] text-muted">
+              <label htmlFor={numberId} className="block text-sm text-muted">
                 Store number
               </label>
               <div className="mt-2 flex gap-2">
@@ -250,10 +250,10 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
                   Save
                 </button>
               </div>
-              <p id={helpId} className="mt-2 text-[12px] text-muted">
+              <p id={helpId} className="mt-2 text-xs text-muted">
                 On the chain&apos;s website it&apos;s the last part of the store page address, e.g. nofrills.ca/store-locator/details/3643.
               </p>
-              {numberError && <p className={`mt-2 text-[13px] ${ERROR_TEXT}`}>{numberError}</p>}
+              {numberError && <p className={`mt-2 text-sm ${ERROR_TEXT}`}>{numberError}</p>}
             </div>
           )}
         </div>

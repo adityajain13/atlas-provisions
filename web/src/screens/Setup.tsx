@@ -102,11 +102,11 @@ export default function Setup() {
 
   if (loadError) {
     return shell(
-      <p className="mt-10 text-[14px] text-[#D98C7A]">Could not load your household: {loadError}</p>,
+      <p className="mt-10 text-sm text-warnLight">Could not load your household: {loadError}</p>,
     );
   }
   if (!h) {
-    return shell(<p className="mt-10 text-[14px] text-muted">Loading&hellip;</p>);
+    return shell(<p className="mt-10 text-sm text-muted">Loading&hellip;</p>);
   }
 
   const info = SETUP_STEPS[step - 1]!;
@@ -121,7 +121,10 @@ export default function Setup() {
         <header className="flex items-center justify-between gap-4 pt-6 lg:pt-10">
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo size={20} className="shrink-0 text-herb" />
-            <span className="truncate text-[12px] uppercase tracking-[0.18em] text-muted">Set up your household</span>
+            <span className="truncate text-xs uppercase tracking-wider text-muted">
+              <span className="sm:hidden">Setup</span>
+              <span className="hidden sm:inline">Set up your household</span>
+            </span>
           </div>
           <button type="button" disabled={busy} onClick={() => finish('/')} className={`${linkBtn} shrink-0 disabled:opacity-40`}>
             Finish later
@@ -130,7 +133,7 @@ export default function Setup() {
 
         <div className="mt-6">
           <div className="flex items-center justify-between gap-4">
-            <p className="text-[13px] text-muted">
+            <p className="text-sm text-muted">
               Step {step} of {SETUP_STEP_COUNT}
             </p>
             <SaveStatus />
@@ -142,7 +145,7 @@ export default function Setup() {
             aria-valuemax={SETUP_STEP_COUNT}
             aria-valuenow={step}
             aria-valuetext={`Step ${step} of ${SETUP_STEP_COUNT}`}
-            className="mt-2 h-1 w-full overflow-hidden rounded-full bg-line2"
+            className="mt-2 h-1 w-full overflow-hidden rounded-full bg-line"
           >
             <div
               className="h-full rounded-full bg-herb transition-[width] duration-300"
@@ -155,11 +158,11 @@ export default function Setup() {
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-[32px] font-semibold leading-[1.1] tracking-[-0.02em] text-paper outline-none lg:text-[40px]"
+            className="font-display text-4xl font-semibold leading-tight tracking-tight text-paper outline-none lg:text-5xl"
           >
             {info.title}
           </h1>
-          <p className="mt-3 text-[15px] text-muted">{info.why}</p>
+          <p className="mt-3 text-base text-muted">{info.why}</p>
           <div className="mt-8 [&>section]:mt-10 [&>section:first-child]:mt-0">
             <StepBody step={step} h={h} update={update} onOpen={setStep} />
           </div>
@@ -171,21 +174,34 @@ export default function Setup() {
           {last ? (
             <div className="flex flex-col gap-2">
               {!canPlan && (
-                <p className="text-[13px] text-muted">Add at least one person and one store to plan a week.</p>
+                <p className="text-sm text-muted">Add at least one person and one store to plan a week.</p>
               )}
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <BackButton disabled={busy} onClick={() => setStep(step - 1)} />
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-                  <button type="button" disabled={busy} onClick={() => finish('/')} className={`${secondaryBtn} disabled:opacity-40`}>
-                    Go to my week
+              {/* Phone: the primary action fills the width above, with Back and the secondary action on one row below. Desktop: one row. */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  disabled={busy || !canPlan}
+                  onClick={() => finish('/plan')}
+                  className={`${primaryBtn} order-first w-full disabled:cursor-not-allowed disabled:opacity-40 sm:order-last sm:w-auto`}
+                >
+                  Plan my first week
+                </button>
+                <div className="flex items-center justify-between gap-2 sm:contents">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setStep(step - 1)}
+                    className="min-h-11 px-2 text-sm text-muted hover:text-paper disabled:opacity-40"
+                  >
+                    Back
                   </button>
                   <button
                     type="button"
-                    disabled={busy || !canPlan}
-                    onClick={() => finish('/plan')}
-                    className={`${primaryBtn} disabled:cursor-not-allowed disabled:opacity-40`}
+                    disabled={busy}
+                    onClick={() => finish('/')}
+                    className={`${secondaryBtn} disabled:opacity-40 sm:ml-auto`}
                   >
-                    Plan my first week
+                    Go to my week
                   </button>
                 </div>
               </div>
@@ -199,7 +215,7 @@ export default function Setup() {
                     type="button"
                     disabled={busy}
                     onClick={() => setStep(step + 1)}
-                    className="min-h-11 px-2 text-[14px] text-muted hover:text-paper disabled:opacity-40"
+                    className="min-h-11 px-2 text-sm text-muted hover:text-paper disabled:opacity-40"
                   >
                     Skip this step
                   </button>
@@ -251,20 +267,20 @@ function StepBody({
               'Plans a week of meals within your budget.',
               'Builds the shopping list and a prep plan.',
             ].map((line) => (
-              <li key={line} className="flex gap-3 text-[16px] text-paper">
+              <li key={line} className="flex gap-3 text-base text-paper">
                 <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-herb" aria-hidden="true" />
                 <span>{line}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-10 text-[14px] text-muted">Takes about 5 minutes. Everything can be changed later in Household.</p>
+          <p className="mt-10 text-sm text-muted">Takes about 5 minutes. Everything can be changed later in Household.</p>
         </>
       );
 
     case 2:
       return (
         <>
-          {h.people.length === 0 && <p className="mb-2 text-[14px] text-herbLight">Add at least one person to continue.</p>}
+          {h.people.length === 0 && <p className="mb-2 text-sm text-herbLight">Add at least one person to continue.</p>}
           <PeopleSection h={h} update={update} />
         </>
       );
@@ -274,7 +290,7 @@ function StepBody({
         <>
           <ScheduleSection h={h} update={update} />
           <div>
-            <p className="mt-10 text-[13px] text-muted">Meals that never change, like a weekday breakfast.</p>
+            <p className="mt-10 text-sm text-muted">Meals that never change, like a weekday breakfast.</p>
             <FixedMealsSection h={h} update={update} />
           </div>
           <PrepSection h={h} update={update} />
@@ -284,8 +300,8 @@ function StepBody({
     case 4:
       return (
         <>
-          <p className="text-[13px] text-muted">
-            T&amp;T prices need the browser extension &mdash; you can set that up later on Household.
+          <p className="text-sm text-muted">
+            T&amp;T prices need the browser extension. You can set that up later on Household.
           </p>
           <StoresSection h={h} update={update} />
         </>
@@ -307,10 +323,10 @@ function StepBody({
       return (
         <>
           <Section title="Allergies" caption="Hard block. A plan with these is never shown.">
-            {h.people.length === 0 && <p className="text-[14px] text-muted">Add people in step 2 first.</p>}
+            {h.people.length === 0 && <p className="text-sm text-muted">Add people in step 2 first.</p>}
             {h.people.map((p) => (
               <div key={p.id} className="mb-6">
-                <p className="mb-2 text-[15px] text-paper">{p.name}</p>
+                <p className="mb-2 text-base text-paper">{p.name}</p>
                 <AllergyFields person={p} update={update} />
               </div>
             ))}
@@ -333,7 +349,7 @@ function Summary({ h, onOpen }: { h: Household; onOpen: (step: number) => void }
       {rows.map((s) => {
         const done = stepDone(h, s.step);
         return (
-          <li key={s.step} className="flex items-center justify-between gap-4 border-b border-line2 py-3.5">
+          <li key={s.step} className="flex items-center justify-between gap-4 border-b border-line py-3.5">
             <div className="flex min-w-0 items-center gap-3">
               {done ? (
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" className="shrink-0 text-herbLight" aria-hidden="true">
@@ -343,8 +359,8 @@ function Summary({ h, onOpen }: { h: Household; onOpen: (step: number) => void }
                 <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-edge" aria-hidden="true" />
               )}
               <div className="min-w-0">
-                <p className="text-[15px] text-paper">{s.short}</p>
-                <p className={`text-[13px] ${done ? 'text-herbLight' : REQUIRED_STEPS.has(s.step) ? 'text-[#D98C7A]' : 'text-muted'}`}>
+                <p className="text-base text-paper">{s.short}</p>
+                <p className={`text-sm ${done ? 'text-herbLight' : REQUIRED_STEPS.has(s.step) ? 'text-warnLight' : 'text-muted'}`}>
                   {done ? 'Done' : REQUIRED_STEPS.has(s.step) ? 'Needed before your first plan' : 'Using defaults'}
                 </p>
               </div>

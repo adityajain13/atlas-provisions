@@ -5,7 +5,7 @@ import { Disclosure } from './Disclosure';
 import { useSaveStatus } from './SaveStatus';
 import { secondaryBtn } from './ui';
 
-const ERROR_TEXT = 'text-[#D98C7A]';
+const ERROR_TEXT = 'text-warnLight';
 
 /**
  * The sentence under the refresh button. Flyers mode names the flyers and the raw item counts per store;
@@ -83,8 +83,8 @@ export function FlyerRefresh({ onDone }: { onDone?: () => void }) {
     <div>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <span className="block text-[15px] text-paper">Flyers</span>
-          <span className="block text-[12px] text-muted">{line}</span>
+          <span className="block text-base text-paper">Flyers</span>
+          <span className="block text-xs text-muted">{line}</span>
         </div>
         <button type="button" onClick={refresh} disabled={running} className={`${secondaryBtn} shrink-0 disabled:opacity-40`}>
           {running ? 'Refreshing… up to a minute' : 'Refresh flyers'}
@@ -93,11 +93,11 @@ export function FlyerRefresh({ onDone }: { onDone?: () => void }) {
 
       {result && (
         <div className="mt-4 space-y-3">
-          <p className="text-[13px] text-paper">{resultLine(result)}</p>
+          <p className="text-sm text-paper">{resultLine(result)}</p>
           {errors.length > 0 && (
-            <div className="rounded-lg border border-edge px-4 py-3">
-              <p className="text-[14px] text-paper">Some requests failed</p>
-              <ul className={`mt-2 space-y-1.5 text-[13px] ${ERROR_TEXT}`}>
+            <div className="rounded-lg border border-line px-4 py-3">
+              <p className="text-sm text-paper">Some requests failed</p>
+              <ul className={`mt-2 space-y-1.5 text-sm ${ERROR_TEXT}`}>
                 {errors.map((e) => (
                   <li key={e}>{e}</li>
                 ))}
@@ -111,7 +111,7 @@ export function FlyerRefresh({ onDone }: { onDone?: () => void }) {
               onToggle={() => setUnmatchedOpen((v) => !v)}
               title={`Unmatched (${result.unmatchedSample.length} shown)`}
             >
-              <ul className="space-y-1 text-[13px] text-muted">
+              <ul className="space-y-1 text-sm text-muted">
                 {result.unmatchedSample.map((name) => (
                   <li key={name}>{name}</li>
                 ))}
@@ -121,7 +121,7 @@ export function FlyerRefresh({ onDone }: { onDone?: () => void }) {
         </div>
       )}
 
-      {runError && <p className={`mt-3 text-[13px] ${ERROR_TEXT}`}>Could not refresh flyers: {runError}</p>}
+      {runError && <p className={`mt-3 text-sm ${ERROR_TEXT}`}>Could not refresh flyers: {runError}</p>}
     </div>
   );
 }

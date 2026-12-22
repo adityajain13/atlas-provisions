@@ -43,16 +43,16 @@ export function LearnedSection() {
 
   return (
     <Section title="Learned from your meals" caption="What you skipped or swapped in the last 90 days. Plans avoid it and use the swaps.">
-      {error && <p className={`mb-3 text-[13px] ${ERROR_TEXT}`}>{error}</p>}
-      {!summary && !error && <p className="text-[14px] text-muted">Loading&hellip;</p>}
+      {error && <p className={`mb-3 text-sm ${ERROR_TEXT}`}>{error}</p>}
+      {!summary && !error && <p className="text-sm text-muted">Loading&hellip;</p>}
       {summary && summary.items.length === 0 && (
-        <p className="text-[14px] text-muted">Mark ingredients as skipped or replaced on a meal, and plans will adapt.</p>
+        <p className="text-sm text-muted">Mark ingredients as skipped or replaced on a meal, and plans will adapt.</p>
       )}
       {summary && summary.items.length > 0 && (
         <ul>
           {summary.items.map((item) => (
-            <li key={item.ingredientId} className="flex items-start justify-between gap-4 border-b border-line2 py-3">
-              <div className="min-w-0 text-[15px] text-paper">
+            <li key={item.ingredientId} className="flex items-start justify-between gap-4 border-b border-line py-3">
+              <div className="min-w-0 text-base text-paper">
                 <p>
                   {item.name}
                   {item.skipped > 0 && (
@@ -63,7 +63,7 @@ export function LearnedSection() {
                   )}
                 </p>
                 {item.replacements.map((r) => (
-                  <p key={r.text} className="text-[14px] text-muted">
+                  <p key={r.text} className="text-sm text-muted">
                     {item.name} &rarr; {r.text} ({r.count} {r.count === 1 ? 'time' : 'times'})
                   </p>
                 ))}

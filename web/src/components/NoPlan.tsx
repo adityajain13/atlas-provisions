@@ -30,15 +30,15 @@ export function NoPlan({ weekOf, current }: { weekOf: string; current: string })
   if (past) {
     return (
       <section className="mt-10 border-t border-line pt-6">
-        <h2 className="font-display text-[24px] font-semibold tracking-[-0.01em] text-paper">No plan was made for this week.</h2>
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-paper">No plan was made for this week.</h2>
       </section>
     );
   }
 
   return (
     <section className="mt-10 border-t border-line pt-6">
-      <h2 className="font-display text-[24px] font-semibold tracking-[-0.01em] text-paper">No plan for {weekPhrase(weekOf, current)} yet</h2>
-      <p className="mt-2 text-[14px] text-muted">
+      <h2 className="font-display text-2xl font-semibold tracking-tight text-paper">No plan for {weekPhrase(weekOf, current)} yet</h2>
+      <p className="mt-2 text-sm text-muted">
         {noFlyers
           ? 'No flyer prices yet. Refresh flyers in Household, then plan the week.'
           : 'Plan the week to get meals and a shopping list.'}

@@ -30,7 +30,7 @@ import { linkBtn } from './ui';
 // few seconds; arrow keys move between cells. What a cell looks like and what its menu offers come from the caller.
 
 export const GRID = 'grid grid-cols-[76px_repeat(7,minmax(0,1fr))] gap-1.5';
-export const QUICK = 'h-11 rounded-lg border border-edge px-3 text-[13px] text-paper disabled:opacity-40';
+export const QUICK = 'h-11 rounded-lg border border-edge px-3 text-sm text-paper disabled:opacity-40';
 const UNDO_MS = 5000;
 const PLURAL: Record<Slot, string> = { breakfast: 'breakfasts', lunch: 'lunches', dinner: 'dinners' };
 const MOVES: Record<string, GridMove> = {
@@ -263,13 +263,15 @@ export function SlotGrid(props: SlotGridProps) {
           type="button"
           aria-pressed={selectMode}
           onClick={() => setSelectMode((v) => !v)}
-          className={`${QUICK} ml-auto lg:hidden ${selectMode ? 'border-herb text-herbLight' : ''}`}
+          className={`${QUICK} ml-auto lg:hidden ${selectMode ? 'bg-herbDeep text-herbLight' : ''}`}
         >
           Select
         </button>
       </div>
 
-      <div role="group" aria-label={label} onKeyDown={onGridKey} className={`mt-4 select-none ${GRID}`}>
+      {/* Below about 400px the grid scrolls sideways inside its own box, so each cell keeps a readable width. */}
+      <div className="-mx-1 mt-4 overflow-x-auto px-1 py-1">
+      <div role="group" aria-label={label} onKeyDown={onGridKey} className={`min-w-[400px] select-none sm:min-w-0 ${GRID}`}>
         <span />
         {DAYS.map((day) => {
           const h = dayHeader(day);
@@ -308,7 +310,7 @@ export function SlotGrid(props: SlotGridProps) {
                     onPointerDown={(e) => onCellPointerDown(e, cell)}
                     onPointerEnter={() => onCellEnter(cell)}
                     onClick={(e) => handleCellClick(e, cell)}
-                    className={`flex items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herbLight ${view.className} ${
+                    className={`flex items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herbLight ${view.className} ${
                       isSelected ? 'bg-herb/25 ring-2 ring-herb ring-offset-2 ring-offset-ink' : ''
                     }`}
                   >
@@ -320,22 +322,23 @@ export function SlotGrid(props: SlotGridProps) {
           );
         })}
       </div>
+      </div>
 
       {selectedCells.length > 0 && (
-        <div className="sticky bottom-20 z-[5] mt-3 flex items-center justify-between gap-3 rounded-lg border border-herb/40 bg-field px-4 py-2 lg:static">
+        <div className="sticky bottom-20 z-[5] mt-3 flex items-center justify-between gap-3 rounded-lg border border-herbEdge bg-herbDeep px-4 py-2 lg:static">
           <span className="flex flex-wrap items-baseline gap-x-3">
-            <span className="text-[14px] text-paper">{selectedCells.length} selected</span>
+            <span className="text-sm text-paper">{selectedCells.length} selected</span>
             {selectionNote?.(selectedCells)}
           </span>
           <span className="flex items-center gap-4">
             <button
               type="button"
               onClick={(e) => openMenu(selectedCells, e.currentTarget, undefined, true)}
-              className="text-[14px] text-herb"
+              className="-my-2 inline-flex min-h-11 items-center text-sm text-herb"
             >
               Set to&hellip;
             </button>
-            <button type="button" onClick={() => setSelected(new Set())} className="text-[14px] text-muted">
+            <button type="button" onClick={() => setSelected(new Set())} className="-my-2 inline-flex min-h-11 items-center text-sm text-muted">
               Clear selection
             </button>
           </span>
@@ -343,7 +346,7 @@ export function SlotGrid(props: SlotGridProps) {
       )}
 
       {undo && (
-        <p role="status" className="mt-3 rounded-lg border border-edge bg-field px-4 py-2 text-[13px] text-paper">
+        <p role="status" className="mt-3 rounded-lg border border-line bg-surface px-4 py-2 text-sm text-paper">
           {undo.text} &middot;{' '}
           <button type="button" onClick={undoLast} className={linkBtn}>
             Undo

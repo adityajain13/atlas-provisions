@@ -100,10 +100,10 @@ export function StoresSection({ h, update }: { h: Household; update: Update }) {
         <div className="max-w-xs">
           <PostalCodeField h={h} update={update} />
         </div>
-        <div className="mt-6 border-t border-line2 pt-4">
+        <div className="mt-6 border-t border-line pt-4">
           <FlyerRefresh onDone={loadSync} />
         </div>
-        <div className="mt-6 border-t border-line2 pt-4">
+        <div className="mt-6 border-t border-line pt-4">
           <SitePrices stores={h.stores.filter(readsSitePrices).length} onDone={loadSync} />
         </div>
       </div>
@@ -111,10 +111,10 @@ export function StoresSection({ h, update }: { h: Household; update: Update }) {
       <div className="mt-8">
         <p className={eyebrow}>Your stores</p>
         {rows.length === 0 ? (
-          <p className="mt-2 text-[14px] text-muted">No stores yet. Add one below.</p>
+          <p className="mt-2 text-sm text-muted">No stores yet. Add one below.</p>
         ) : (
           <>
-            <p className="mt-1 text-[13px] text-muted">Ranked by preference: closest or favourite first.</p>
+            <p className="mt-1 text-sm text-muted">Ranked by preference: closest or favourite first.</p>
             <ul className="mt-2" ref={listRef}>
               {rows.map((s, index) => (
                 <li
@@ -143,7 +143,7 @@ export function StoresSection({ h, update }: { h: Household; update: Update }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[13px] text-muted">
+            <p className="mt-2 text-sm text-muted">
               {`${enabledCount(h.stores)} of ${h.stores.length} stores enabled.`}
             </p>
           </>
@@ -159,7 +159,7 @@ export function StoresSection({ h, update }: { h: Household; update: Update }) {
       </div>
 
       <div className="mt-8">
-        <p className="text-[15px] text-paper">When stores tie or nearly tie</p>
+        <p className="text-base text-paper">When stores tie or nearly tie</p>
         <div
           role="radiogroup"
           aria-label="When stores tie or nearly tie"
@@ -174,7 +174,7 @@ export function StoresSection({ h, update }: { h: Household; update: Update }) {
                 role="radio"
                 aria-checked={active}
                 onClick={() => setPreference({ mode: choice.mode })}
-                className={`min-h-11 rounded-full px-4 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
+                className={`min-h-11 rounded-full px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
                   active ? 'bg-herb font-medium text-ink' : 'text-muted'
                 }`}
               >
@@ -186,36 +186,36 @@ export function StoresSection({ h, update }: { h: Household; update: Update }) {
         {h.storePreference.mode === 'prefer' ? (
           <MinSavingField value={h.storePreference.minSaving} onChange={(minSaving) => setPreference({ minSaving })} />
         ) : (
-          <p className="mt-2 text-[13px] text-muted">The lowest total wins, whatever order the stores are in.</p>
+          <p className="mt-2 text-sm text-muted">The lowest total wins, whatever order the stores are in.</p>
         )}
       </div>
 
       <div className="mt-8">
         <div className="flex items-center justify-between">
-          <span className="text-[15px] text-paper">Max stores per trip</span>
+          <span className="text-base text-paper">Max stores per trip</span>
           <div className="flex items-center gap-3">
             <button
               type="button"
               aria-label="Fewer stores"
               disabled={perTrip <= 1}
               onClick={() => setMax(perTrip - 1)}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-edge text-[18px] text-paper disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-edge text-lg text-paper disabled:opacity-40"
             >
               &minus;
             </button>
-            <span className="w-6 text-center text-[18px] font-semibold tabular-nums text-paper">{perTrip}</span>
+            <span className="w-6 text-center text-lg font-semibold tabular-nums text-paper">{perTrip}</span>
             <button
               type="button"
               aria-label="More stores"
               disabled={perTrip >= limit}
               onClick={() => setMax(perTrip + 1)}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-edge text-[18px] text-paper disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-edge text-lg text-paper disabled:opacity-40"
             >
               +
             </button>
           </div>
         </div>
-        <p className="mt-2 text-[13px] text-muted">
+        <p className="mt-2 text-sm text-muted">
           {`We'll pick up to ${perTrip} of your enabled stores, by price and by how you rank them.`}
         </p>
       </div>
@@ -245,7 +245,7 @@ function MinSavingField({ value, onChange }: { value: number; onChange: (n: numb
     setDraft(String(value));
   }, [value]);
   return (
-    <label className="mt-4 flex flex-wrap items-center gap-2 text-[15px] text-paper">
+    <label className="mt-4 flex flex-wrap items-center gap-2 text-base text-paper">
       <span>Switch to a lower-ranked store only if it saves at least $</span>
       <input
         type="number"
@@ -261,7 +261,7 @@ function MinSavingField({ value, onChange }: { value: number; onChange: (n: numb
           if (n !== null) onChange(n);
         }}
         onBlur={() => setDraft(String(value))}
-        className="h-11 w-24 rounded-md border border-edge bg-ink px-3 text-[15px] text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
+        className="h-11 w-24 rounded-lg border border-edge bg-field px-3 text-base text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
       />
     </label>
   );
@@ -300,8 +300,8 @@ function PostalCodeField({ h, update }: { h: Household; update: Update }) {
         aria-invalid={invalid}
         onChange={(e) => onChange(e.target.value)}
       />
-      <span className="mt-2 block text-[12px] text-muted">Used to find flyers near you.</span>
-      {invalid && <span className={`mt-1 block text-[12px] ${ERROR_TEXT}`}>Enter a Canadian postal code, like M5V 2T6.</span>}
+      <span className="mt-2 block text-xs text-muted">Used to find flyers near you.</span>
+      {invalid && <span className={`mt-1 block text-xs ${ERROR_TEXT}`}>Enter a Canadian postal code, like M5V 2T6.</span>}
     </label>
   );
 }

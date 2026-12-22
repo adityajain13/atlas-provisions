@@ -67,9 +67,9 @@ export function IngredientPicker({
               <button
                 type="button"
                 onClick={() => pick(i)}
-                className="flex h-11 w-full items-center justify-between rounded-md border border-edge px-3 text-left"
+                className="flex h-11 w-full items-center justify-between rounded-lg border border-edge px-3 text-left"
               >
-                <span className="text-[15px] text-paper">{i.name}</span>
+                <span className="text-base text-paper">{i.name}</span>
                 <span className={eyebrow}>{i.category}</span>
               </button>
             </li>
@@ -83,12 +83,12 @@ export function IngredientPicker({
             onFreeText(typed);
             setQuery('');
           }}
-          className="mt-2 min-h-11 text-left text-[13px] text-muted underline underline-offset-2 outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb"
+          className="mt-2 min-h-11 text-left text-sm text-muted underline underline-offset-2 outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-herb"
         >
           Not in the list? Use &ldquo;{typed}&rdquo; as-is
         </button>
       )}
-      {typed && results.length === 0 && !onFreeText && <p className="mt-2 text-[13px] text-muted">Not in the catalogue yet.</p>}
+      {typed && results.length === 0 && !onFreeText && <p className="mt-2 text-sm text-muted">Not in the catalogue yet.</p>}
     </div>
   );
 }

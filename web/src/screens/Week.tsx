@@ -194,7 +194,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
       <Page>
         <Header title="Your week" />
         <div className="mt-6">{switcher}</div>
-        <p className="mt-10 text-[14px] text-muted">Loading&hellip;</p>
+        <p className="mt-10 text-sm text-muted">Loading&hellip;</p>
       </Page>
     );
   }
@@ -205,7 +205,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
         <Header title="Your week" />
         <div className="mt-6">{switcher}</div>
         {source.status === 'error' ? (
-          <p className="mt-10 text-[14px] text-muted">Could not load this week&apos;s plan: {source.error}</p>
+          <p className="mt-10 text-sm text-muted">Could not load this week&apos;s plan: {source.error}</p>
         ) : (
           <NoPlan weekOf={weekOf} current={current} />
         )}
@@ -544,11 +544,11 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
   const warningFor = (message: string | null) =>
     message ? (
       <div className="space-y-3">
-        <p className="text-[13px] text-muted">{message}</p>
+        <p className="text-sm text-muted">{message}</p>
         <button type="button" onClick={retryPrep} disabled={prepBusy} className={`${secondaryBtn} disabled:opacity-40`}>
           {prepBusy ? 'Regenerating prep…' : 'Regenerate prep'}
         </button>
-        {prepError && <p className="text-[13px] text-[#D98C7A]">Could not regenerate prep: {prepError}</p>}
+        {prepError && <p className="text-sm text-warnLight">Could not regenerate prep: {prepError}</p>}
       </div>
     ) : null;
 
@@ -559,7 +559,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     plan && !plan.prep && prepDay ? warningFor(plan.issues.find((i) => i.check === 'prep')?.message ?? null) : null;
   const hasDeskSide = deskPrep !== null || deskWarning !== null;
 
-  const swapErrorLine = swapError && <p className="mt-6 text-[13px] text-[#D98C7A]">Could not swap meals: {swapError}</p>;
+  const swapErrorLine = swapError && <p className="mt-6 text-sm text-warnLight">Could not swap meals: {swapError}</p>;
   const timing = timingLine(plan?.timings);
   const chooseButton = (className: string) =>
     !past && !choosing ? (
@@ -599,9 +599,9 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
         {chooseButton(`mt-4 w-full ${secondaryBtn}`)}
 
         {errors.length > 0 && (
-          <div className="mt-6 rounded-lg border border-edge px-4 py-3">
-            <p className="text-[14px] text-paper">Plan has unresolved issues</p>
-            <ul className="mt-2 space-y-1.5 text-[13px] text-muted">
+          <div className="mt-6 rounded-lg border border-line px-4 py-3">
+            <p className="text-sm text-paper">Plan has unresolved issues</p>
+            <ul className="mt-2 space-y-1.5 text-sm text-muted">
               {errors.map((i) => (
                 <li key={i.message}>{i.message}</li>
               ))}
@@ -609,7 +609,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
           </div>
         )}
         {notes.map((i) => (
-          <p key={i.message} className="mt-6 text-[13px] text-muted">
+          <p key={i.message} className="mt-6 text-sm text-muted">
             {i.message}
           </p>
         ))}
@@ -626,12 +626,12 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                 type="button"
                 aria-pressed={active}
                 onClick={() => setPicked(d.key)}
-                className={`flex h-14 w-11 flex-col items-center justify-center rounded-lg text-[11px] ${
-                  active ? 'bg-paper text-ink' : 'border border-line text-muted'
+                className={`flex h-14 w-11 flex-col items-center justify-center rounded-lg text-xs ${
+                  active ? 'bg-paper text-ink' : 'border border-edge text-muted'
                 }`}
               >
                 <span>{DAY_SHORT[d.key]}</span>
-                <span className="text-[15px] font-medium">{d.dateNum}</span>
+                <span className="text-base font-medium">{d.dateNum}</span>
               </button>
             );
           })}
@@ -653,18 +653,18 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
             const st = cardState(m);
             const frame = st.choosing
               ? st.selectable
-                ? `rounded-lg border p-4 ${st.chosen ? 'border-herb' : st.linked ? 'border-herb/40' : 'border-edge'}`
-                : 'rounded-lg border border-line2 p-4 opacity-50'
+                ? `rounded-lg border p-4 ${st.chosen ? 'border-herbEdge bg-herbDeep' : st.linked ? 'border-herbEdge' : 'border-edge'}`
+                : 'rounded-lg border border-line p-4 opacity-50'
               : m.leftover
                 ? 'rounded-lg border border-edge p-4'
                 : 'border-t border-line pt-4';
             // The meal's name, meta and tags. On a phone it opens the meal as a full-screen sheet (not while choosing).
             const header = (
               <span className="flex items-center justify-between">
-                <span className="text-[11px] uppercase tracking-[0.14em] text-muted">
+                <span className="text-xs uppercase tracking-wider text-muted">
                   {SLOT_LABEL[m.slot]} &middot; {m.who}
                 </span>
-                <span className={`flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-muted ${st.selectable ? 'pr-7' : ''}`}>
+                <span className={`flex items-center gap-2 text-xs uppercase tracking-wider text-muted ${st.selectable ? 'pr-7' : ''}`}>
                   {st.linked && <span className="text-herbLight">Linked</span>}
                   {!st.choosing && (m.fixed ? 'Fixed' : m.cost !== null ? `$${m.cost.toFixed(2)}` : '')}
                 </span>
@@ -683,18 +683,18 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                   role="heading"
                   aria-level={3}
                   className={`mt-2 block font-display font-medium ${nameTone(m)} ${
-                    m.slot === 'dinner' ? 'text-[24px] leading-[1.2]' : 'text-[20px] leading-[1.25]'
+                    m.slot === 'dinner' ? 'text-2xl leading-tight' : 'text-xl leading-tight'
                   }`}
                 >
                   {m.name}
                 </span>
-                <span className="mt-1 block text-[13px] text-muted">{m.detail}</span>
-                <GuestLine meal={m} className="mt-1 block text-[12px] text-muted" />
-                {m.makes && <MakesLine meal={m} className="mt-1 block text-[12px] text-muted" />}
+                <span className="mt-1 block text-sm text-muted">{m.detail}</span>
+                <GuestLine meal={m} className="mt-1 block text-xs text-muted" />
+                {m.makes && <MakesLine meal={m} className="mt-1 block text-xs text-muted" />}
                 {m.tags.length > 0 && (
                   <span className="mt-3 flex flex-wrap gap-2">
                     {m.tags.map((t) => (
-                      <span key={`${t.kind}-${t.text}`} className={`rounded-full border px-2.5 py-1 text-[12px] ${TAG_TONE[t.kind]}`}>
+                      <span key={`${t.kind}-${t.text}`} className={`rounded-full border px-2.5 py-1 text-xs ${TAG_TONE[t.kind]}`}>
                         {t.text}
                       </span>
                     ))}
@@ -746,7 +746,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                           type="button"
                           aria-pressed={on}
                           onClick={() => rate(m.rateable!, opt.value)}
-                          className={`h-11 rounded-md border text-[13px] ${on ? 'border-herb text-herbLight' : 'border-edge text-muted'}`}
+                          className={`h-11 rounded-lg border text-sm ${on ? 'border-herbEdge bg-herbDeep text-herbLight' : 'border-edge text-muted'}`}
                         >
                           {opt.label}
                         </button>
@@ -762,10 +762,10 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
               </article>
             );
           })}
-          {day.meals.length === 0 && <p className="text-[14px] text-muted">Nothing planned.</p>}
+          {day.meals.length === 0 && <p className="text-sm text-muted">Nothing planned.</p>}
         </div>
 
-        {ratingError && <p className="mt-6 text-[13px] text-[#D98C7A]">Could not save rating: {ratingError}</p>}
+        {ratingError && <p className="mt-6 text-sm text-warnLight">Could not save rating: {ratingError}</p>}
 
         {!past && (
           <Link to={`/plan?week=${weekOf}`} className={`mt-10 w-full ${secondaryBtn}`}>
@@ -782,7 +782,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
           <div className="min-w-0">
             {switcher}
             <div className="lg:flex lg:items-baseline lg:gap-4">
-              <h1 className="mt-4 font-display text-[44px] font-semibold leading-[1.05] tracking-[-0.02em] text-paper">
+              <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-paper lg:text-5xl">
                 {day.dayLabel},
                 <br />
                 {day.headline}
@@ -794,11 +794,11 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
           </div>
           <div className="flex items-end gap-4 xl:shrink-0">
             <BudgetBlock week={week} pct={pct} timing={timing} className="min-w-0 flex-1 xl:w-[300px] xl:flex-none" />
-            {chooseButton(`${RING} flex h-11 shrink-0 items-center gap-2 rounded-lg border border-edge px-4 text-[14px] text-paper hover:border-muted`)}
+            {chooseButton(`${RING} flex h-11 shrink-0 items-center gap-2 rounded-lg border border-edge px-4 text-sm text-paper hover:bg-line/30`)}
             {!past && (
               <Link
                 to={`/plan?week=${weekOf}`}
-                className={`${RING} flex h-11 shrink-0 items-center gap-2 rounded-lg border border-edge px-4 text-[14px] text-paper hover:border-muted`}
+                className={`${RING} flex h-11 shrink-0 items-center gap-2 rounded-lg border border-edge px-4 text-sm text-paper hover:bg-line/30`}
               >
                 <RefreshIcon />
                 {planLabel(weekOf, current, true)}
@@ -808,9 +808,9 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
         </div>
 
         {errors.length > 0 && (
-          <div className="mt-6 rounded-lg border border-edge px-4 py-3">
-            <p className="text-[14px] text-paper">Plan has unresolved issues</p>
-            <ul className="mt-2 space-y-1.5 text-[13px] text-muted">
+          <div className="mt-6 rounded-lg border border-line px-4 py-3">
+            <p className="text-sm text-paper">Plan has unresolved issues</p>
+            <ul className="mt-2 space-y-1.5 text-sm text-muted">
               {errors.map((i) => (
                 <li key={i.message}>{i.message}</li>
               ))}
@@ -818,7 +818,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
           </div>
         )}
         {notes.map((i) => (
-          <p key={i.message} className="mt-6 text-[13px] text-muted">
+          <p key={i.message} className="mt-6 text-sm text-muted">
             {i.message}
           </p>
         ))}
@@ -839,22 +839,22 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                     aria-pressed={active}
                     aria-current={isToday ? 'date' : undefined}
                     onClick={() => setPicked(d.key)}
-                    className={`${RING} flex h-16 flex-col items-center justify-center rounded-lg text-[12px] ${
+                    className={`${RING} flex h-16 flex-col items-center justify-center rounded-lg text-xs ${
                       isToday
                         ? 'bg-paper text-ink'
                         : active
-                          ? 'border border-herb text-herbLight'
-                          : 'border border-line text-muted hover:text-paper'
+                          ? 'border border-herbEdge bg-herbDeep text-herbLight'
+                          : 'border border-edge text-muted hover:text-paper'
                     }`}
                   >
-                    <span className="uppercase tracking-[0.1em]">{DAY_SHORT[d.key]}</span>
-                    <span className="text-[20px] font-semibold leading-none tabular-nums">{d.dateNum}</span>
+                    <span className="uppercase tracking-wider">{DAY_SHORT[d.key]}</span>
+                    <span className="text-xl font-semibold leading-none tabular-nums">{d.dateNum}</span>
                   </button>
                   {hasPrep && (
                     <button
                       type="button"
                       onClick={() => scrollToPrep(d.key)}
-                      className={`${RING} flex min-h-6 items-center justify-center gap-1.5 rounded text-[11px] text-herbLight hover:text-paper`}
+                      className={`${RING} flex min-h-9 items-center justify-center gap-1.5 rounded text-xs text-herbLight hover:text-paper`}
                     >
                       <span className="h-1.5 w-1.5 rounded-full bg-herb" aria-hidden="true" />
                       Prep
@@ -866,16 +866,16 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
               {SLOTS.map((slot) => (
                 <Fragment key={slot}>
-                  <span className="pt-4 text-[12px] text-muted">{SLOT_LABEL[slot]}</span>
+                  <span className="pt-4 text-xs text-muted">{SLOT_LABEL[slot]}</span>
                   {week.days.map((d) => {
                     const meals = d.meals.filter((m) => m.slot === slot);
                     if (meals.length === 0) {
                       return (
                         <div
                           key={`${d.key}-${slot}`}
-                          className="flex min-h-[112px] items-center justify-center rounded-lg border border-dashed border-edge text-[14px] text-faint"
+                          className="flex min-h-[112px] items-center justify-center rounded-lg border border-dashed border-edge text-sm text-faint"
                         >
-                          <span aria-hidden="true">&mdash;</span>
+                          <span aria-hidden="true">&ndash;</span>
                           <span className="sr-only">Nothing planned</span>
                         </div>
                       );
@@ -1004,24 +1004,31 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
 function BudgetBlock({ week, pct, timing, className = '' }: { week: ViewWeek; pct: number; timing: string | null; className?: string }) {
   const n = week.stores.length;
+  // Over budget is red: the amount, the words that say by how much, and the bar. Under budget stays herb.
+  const over = week.spent > week.budget;
   return (
     <div className={`border-y border-line py-4 ${className}`}>
       <div className="flex flex-wrap items-baseline gap-x-1.5">
-        <span className="whitespace-nowrap text-[26px] font-semibold tabular-nums text-paper">${week.spent.toFixed(2)}</span>
-        <span className="whitespace-nowrap text-[14px] text-muted">of ${week.budget}</span>
+        <span className={`whitespace-nowrap text-3xl font-semibold tabular-nums ${over ? 'text-warnLight' : 'text-paper'}`}>
+          ${week.spent.toFixed(2)}
+        </span>
+        <span className="whitespace-nowrap text-sm text-muted">of ${week.budget}</span>
+        {over && (
+          <span className="whitespace-nowrap text-sm text-warnLight">over by ${(week.spent - week.budget).toFixed(2)}</span>
+        )}
       </div>
       <div className="mt-3 h-1 w-full rounded-full bg-line" aria-hidden="true">
-        <div className="h-1 rounded-full bg-herb" style={{ width: `${pct}%` }} />
+        <div className={`h-1 rounded-full ${over ? 'bg-warn' : 'bg-herb'}`} style={{ width: `${pct}%` }} />
       </div>
-      {timing && <p className="mt-3 text-[12px] text-muted">{timing}</p>}
+      {timing && <p className="mt-3 text-xs text-muted">{timing}</p>}
       {n > 0 && (
         <div className="mt-3">
-          <p className="text-[12px] text-muted">
+          <p className="text-xs text-muted">
             {n} {n === 1 ? 'store' : 'stores'}
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {week.stores.map((s) => (
-              <li key={s} className="rounded-full border border-edge px-2.5 py-0.5 text-[12px] text-muted">
+              <li key={s} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
                 {s}
               </li>
             ))}
@@ -1045,7 +1052,7 @@ function LeftoverLine({ meal }: { meal: ViewMeal }) {
   if (!meal.leftover) return null;
   const from = meal.leftover.from;
   return (
-    <span className={`flex items-center gap-1.5 text-[12px] ${from?.skipped ? 'text-[#D98C7A]' : 'text-herbLight'}`}>
+    <span className={`flex items-center gap-1.5 text-xs ${from?.skipped ? 'text-warnLight' : 'text-herbLight'}`}>
       <ReturnIcon />
       {from ? `From ${from.label}${from.skipped ? ' (skipped)' : ''}` : 'Leftovers'}
     </span>
@@ -1065,7 +1072,12 @@ function MarkLine({ meal, className = '' }: { meal: ViewMeal; className?: string
   const label = markLabel(meal.status);
   if (!label) return null;
   const tone = meal.status?.status === 'skipped' ? 'text-muted' : 'text-herbLight';
-  return <span className={`block text-[12px] ${tone} ${className}`}>{label}</span>;
+  // Two lines at most: a long "Made: ..." name ends in an ellipsis, with the full text in the title.
+  return (
+    <span title={label} className={`line-clamp-2 block break-words text-xs ${tone} ${className}`}>
+      {label}
+    </span>
+  );
 }
 
 /** "+1 guest · tree nut", for a meal someone joins. */
@@ -1088,19 +1100,19 @@ function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void;
     .join(' · ');
   const tone = state.choosing
     ? state.chosen
-      ? 'border-herb'
+      ? 'border-herbEdge bg-herbDeep'
       : state.linked
-        ? 'border-herb/40'
+        ? 'border-herbEdge'
         : meal.fixed
-          ? 'border-line2 bg-ink'
-          : 'border-line2 bg-field'
+          ? 'border-edge bg-ink'
+          : 'border-edge bg-surface'
     : meal.status?.status === 'skipped'
-      ? 'border-line2 bg-transparent opacity-70'
+      ? 'border-edge bg-transparent opacity-70'
       : meal.fixed
-        ? 'border-line2 bg-ink'
+        ? 'border-edge bg-ink'
         : meal.leftover
           ? 'border-edge bg-transparent'
-          : 'border-line2 bg-field';
+          : 'border-edge bg-surface';
   return (
     <button
       type="button"
@@ -1109,7 +1121,7 @@ function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void;
       disabled={state.choosing && !!meal.fixed}
       aria-pressed={state.selectable ? state.chosen : undefined}
       aria-busy={state.busy || undefined}
-      className={`${RING} relative flex min-h-[112px] w-full min-w-0 flex-1 flex-col rounded-lg border p-3 text-left hover:border-edge disabled:cursor-not-allowed disabled:opacity-50 ${state.selectable ? 'pr-9' : ''} ${tone} ${
+      className={`${RING} relative flex min-h-[112px] w-full min-w-0 flex-1 flex-col overflow-hidden rounded-lg border p-3 text-left hover:border-edge disabled:cursor-not-allowed disabled:opacity-50 ${state.selectable ? 'pr-9' : ''} ${tone} ${
         state.flash ? 'ring-2 ring-herb/70' : ''
       } ${state.busy ? 'skeleton opacity-60' : ''}`}
     >
@@ -1124,28 +1136,28 @@ function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void;
       {meal.leftover && <LeftoverLine meal={meal} />}
       <MarkLine meal={meal} className="mt-1.5" />
       <span
-        className={`line-clamp-3 break-normal text-[15px] font-medium leading-[1.25] [overflow-wrap:normal] hyphens-none ${nameTone(meal)} ${
+        className={`line-clamp-3 break-words text-base font-medium leading-tight ${nameTone(meal)} ${
           meal.leftover && !meal.status ? 'mt-1.5' : ''
         }`}
       >
         {meal.name}
       </span>
-      <GuestLine meal={meal} className="mt-1 block text-[12px] text-muted" />
+      <GuestLine meal={meal} className="mt-1 block text-xs text-muted" />
       {(meta || linkedLabel) && (
-        <span className="mt-auto pt-2 text-[12px] text-muted">
+        <span className="mt-auto pt-2 text-xs text-muted">
           {linkedLabel && <span className="text-herbLight">{linkedLabel}</span>}
           {linkedLabel && meta && ' · '}
           {meta}
         </span>
       )}
-      {meal.makes && <MakesLine meal={meal} className="mt-1 block text-[12px] text-muted" />}
+      {meal.makes && <MakesLine meal={meal} className="mt-1 block text-xs text-muted" />}
       {meal.tags.length > 0 && (
         <span className="mt-2 flex flex-wrap gap-1">
           {meal.tags.slice(0, 2).map((t) => (
             <span
               key={`${t.kind}-${t.text}`}
               title={t.text}
-              className={`max-w-full rounded-full border px-2 py-0.5 text-[11px] ${TAG_TONE[t.kind]}`}
+              className={`max-w-full min-w-0 truncate whitespace-nowrap rounded-full border px-2 py-0.5 text-xs ${TAG_TONE[t.kind]}`}
             >
               {shortPill(t.text)}
             </span>

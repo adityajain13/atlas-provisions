@@ -88,7 +88,7 @@ export function FixedMealsSection({ h, update }: { h: Household; update: Update 
 
   return (
     <Section title="Fixed meals">
-      {h.fixedMeals.length === 0 && <p className="text-[14px] text-muted">None yet.</p>}
+      {h.fixedMeals.length === 0 && <p className="text-sm text-muted">None yet.</p>}
       <ul>
         {h.fixedMeals.map((m) => (
           <li key={m.id}>
@@ -151,8 +151,8 @@ function FixedMealFields({ meal, people, update }: { meal: FixedMeal; people: Pe
     <>
       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
         <span>
-          <span className="block text-[15px] text-paper">Active</span>
-          <span className="block text-[12px] text-muted">Turn off to leave it out of plans.</span>
+          <span className="block text-base text-paper">Active</span>
+          <span className="block text-xs text-muted">Turn off to leave it out of plans.</span>
         </span>
         <input
           type="checkbox"
@@ -198,7 +198,7 @@ function FixedMealFields({ meal, people, update }: { meal: FixedMeal; people: Pe
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleDay(d)}
-                className={`h-11 min-w-0 flex-1 rounded-md border text-[12px] ${
+                className={`h-11 min-w-0 flex-1 rounded-lg border text-xs ${
                   on ? 'border-herb bg-herb font-medium text-ink' : 'border-edge text-muted'
                 }`}
               >
@@ -210,19 +210,19 @@ function FixedMealFields({ meal, people, update }: { meal: FixedMeal; people: Pe
       </div>
 
       {people.length > 0 && meal.personIds.length === 0 && (
-        <p className={`text-[13px] ${ERROR_TEXT}`}>Tick who eats this, or it won&apos;t be used.</p>
+        <p className={`text-sm ${ERROR_TEXT}`}>Tick who eats this, or it won&apos;t be used.</p>
       )}
 
       <div>
         <span className={eyebrow}>Who</span>
         {people.length === 0 ? (
-          <p className="mt-2 text-[14px] text-muted">Add people first.</p>
+          <p className="mt-2 text-sm text-muted">Add people first.</p>
         ) : (
           <ul className="mt-2">
             {people.map((p) => (
               <li key={p.id}>
                 <label className="flex min-h-[44px] cursor-pointer items-center justify-between">
-                  <span className="text-[15px] text-paper">{p.name}</span>
+                  <span className="text-base text-paper">{p.name}</span>
                   <input
                     type="checkbox"
                     className="h-5 w-5"
@@ -326,7 +326,7 @@ function IngredientNameField({
           onBlur={() => setFocused(false)}
           onChange={(e) => onChange(e.target.value)}
         />
-        {custom && <span className="shrink-0 text-[12px] text-muted">Custom item</span>}
+        {custom && <span className="shrink-0 text-xs text-muted">Custom item</span>}
       </div>
       {results.length > 0 && (
         <ul className="mt-2 space-y-1.5">
@@ -337,9 +337,9 @@ function IngredientNameField({
                 // Keeps focus in the field, so the list stays open until the pick lands.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onPick(i)}
-                className="flex h-11 w-full items-center justify-between rounded-md border border-edge px-3 text-left"
+                className="flex h-11 w-full items-center justify-between rounded-lg border border-edge px-3 text-left"
               >
-                <span className="text-[15px] text-paper">{i.name}</span>
+                <span className="text-base text-paper">{i.name}</span>
                 <span className={eyebrow}>{i.category}</span>
               </button>
             </li>

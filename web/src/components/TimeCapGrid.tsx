@@ -66,19 +66,19 @@ export function TimeCapGrid({ h, update }: { h: Household; update: Update }) {
         const minutes = capAt(caps, cell);
         return {
           label: `${DAY_LONG[cell.day]} ${SLOT_LABEL[cell.slot].toLowerCase()}, ${spokenCap(minutes)}`,
-          content: minutes === undefined ? '—' : formatTimeCap(minutes, 'compact'),
-          className: `h-11 text-[12px] ${minutes === undefined ? 'border-edge text-muted' : 'border-herb text-herbLight'}`,
+          content: minutes === undefined ? 'None' : formatTimeCap(minutes, 'compact'),
+          className: `h-11 text-xs ${minutes === undefined ? 'border-edge text-muted' : 'border-herbEdge bg-herbDeep text-herbLight'}`,
         };
       }}
       dayHeader={(day: Day) => ({
         label: `Set all of ${DAY_LONG[day]}`,
         content: DAY_SHORT[day],
-        className: 'h-9 rounded text-center text-[11px] text-muted hover:text-paper',
+        className: 'h-9 rounded text-center text-xs text-muted hover:text-paper',
       })}
       slotHeader={(slot: Slot) => ({
         label: `Set all ${PLURAL[slot]}`,
         content: SLOT_LABEL[slot],
-        className: 'flex items-center rounded text-left text-[12px] text-muted hover:text-paper',
+        className: 'flex items-center rounded text-left text-xs text-muted hover:text-paper',
       })}
       menu={(cells) => {
         const common = commonCap(caps, cells);

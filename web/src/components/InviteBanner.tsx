@@ -4,7 +4,7 @@ import { useConfirm } from './ConfirmDialog';
 import { joinDecision } from '../lib/members';
 import type { MyInvitesView } from '@provisions/shared';
 
-const ERROR_TEXT = 'text-[#D98C7A]';
+const ERROR_TEXT = 'text-warnLight';
 
 /**
  * Shown at the top of every signed-in page while an address has an invite to another household. Joining asks
@@ -55,19 +55,19 @@ export function InviteBanner() {
   }
 
   return (
-    <div role="status" className="border-b border-line bg-field px-4 py-3 lg:px-8">
+    <div role="status" className="border-b border-line bg-surface px-4 py-3 lg:px-8">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3">
-        <p className="text-[14px] text-paper">
+        <p className="text-sm text-paper">
           You&rsquo;re invited to join <span className="font-medium">{invite.householdName}</span>.
-          {!decision.canJoin && <span className={`block text-[13px] ${ERROR_TEXT}`}>{decision.blocked}</span>}
-          {error && <span className={`block text-[13px] ${ERROR_TEXT}`}>{error}</span>}
+          {!decision.canJoin && <span className={`block text-sm ${ERROR_TEXT}`}>{decision.blocked}</span>}
+          {error && <span className={`block text-sm ${ERROR_TEXT}`}>{error}</span>}
         </p>
         {decision.canJoin && (
           <button
             type="button"
             onClick={() => void join()}
             disabled={busy}
-            className="h-11 shrink-0 rounded-lg bg-herb px-4 text-[14px] font-medium text-ink disabled:opacity-40"
+            className="h-11 shrink-0 rounded-lg bg-herb px-4 text-sm font-medium text-ink disabled:opacity-40"
           >
             {busy ? 'Joining…' : 'Join'}
           </button>

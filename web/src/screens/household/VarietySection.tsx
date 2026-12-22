@@ -11,8 +11,8 @@ export function VarietySection({ h, update }: { h: Household; update: Update }) 
       <ul>
         {VARIETY_RULES.map((r) => (
           <li key={r.key}>
-            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line2">
-              <span className="text-[15px] text-paper">{r.label}</span>
+            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line">
+              <span className="text-base text-paper">{r.label}</span>
               <input
                 type="checkbox"
                 className="h-5 w-5 shrink-0"
@@ -28,8 +28,8 @@ export function VarietySection({ h, update }: { h: Household; update: Update }) 
           </li>
         ))}
         <li>
-          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line2">
-            <span className="text-[15px] text-paper">Prefer in-season produce</span>
+          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line">
+            <span className="text-base text-paper">Prefer in-season produce</span>
             <input
               type="checkbox"
               className="h-5 w-5 shrink-0"

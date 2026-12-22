@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Spinner } from './Spinner';
 import { secondaryBtn } from './ui';
+import { useScrollLock } from './scrollLock';
 
 /**
  * The modal shown while the planner swaps meals or rewrites the prep list. It cannot be dismissed while it runs: Escape
@@ -21,6 +22,7 @@ export function SwapProgressDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  useScrollLock();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -41,28 +43,28 @@ export function SwapProgressDialog({
       aria-describedby="progress-line"
       // Escape is ignored while the work runs. The dialog stays until it succeeds or the person closes the error.
       onCancel={(e) => e.preventDefault()}
-      className="m-auto w-[calc(100%-32px)] max-w-[380px] bg-transparent p-0 backdrop:bg-black/60"
+      className="sheet"
     >
-      <div className="rounded-xl border border-edge bg-field p-6">
+      <div className="sheet-panel">
         <div className="flex items-center gap-3">
           {!error && <Spinner size={20} />}
-          <h2 id="progress-title" className="font-display font-semibold tracking-[-0.01em] text-paper text-[20px] leading-[1.25]">
+          <h2 id="progress-title" className="font-display font-semibold tracking-tight text-paper text-xl leading-tight">
             {title}
           </h2>
         </div>
 
         {error ? (
-          <p id="progress-line" role="alert" className="mt-3 text-[14px] leading-[1.5] text-[#D98C7A]">
+          <p id="progress-line" role="alert" className="mt-3 text-sm leading-normal text-warnLight">
             {error}
           </p>
         ) : (
-          <p id="progress-line" aria-live="polite" className="mt-3 text-[14px] leading-[1.5] text-muted">
+          <p id="progress-line" aria-live="polite" className="mt-3 text-sm leading-normal text-muted">
             {progress}
           </p>
         )}
 
         {meals.length > 0 && (
-          <ul className="mt-4 space-y-1 border-t border-line pt-4 text-[13px] text-muted">
+          <ul className="mt-4 space-y-1 border-t border-line pt-4 text-sm text-muted">
             {meals.map((name, i) => (
               <li key={`${name}-${i}`} className="truncate">
                 {name}

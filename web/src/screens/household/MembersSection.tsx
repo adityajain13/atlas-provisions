@@ -54,14 +54,14 @@ export function MembersSection() {
   if (loadError) {
     return (
       <Section title="Members">
-        <p className={`text-[14px] ${ERROR_TEXT}`}>Could not load: {loadError}</p>
+        <p className={`text-sm ${ERROR_TEXT}`}>Could not load: {loadError}</p>
       </Section>
     );
   }
   if (!view) {
     return (
       <Section title="Members">
-        <p className="text-[14px] text-muted">Loading&hellip;</p>
+        <p className="text-sm text-muted">Loading&hellip;</p>
       </Section>
     );
   }
@@ -159,9 +159,9 @@ export function MembersSection() {
             }}
           />
         ) : (
-          <p className="mt-2 text-[15px] text-paper">{view.household.name}</p>
+          <p className="mt-2 text-base text-paper">{view.household.name}</p>
         )}
-        {nameError && <span className={`mt-1 block text-[12px] ${ERROR_TEXT}`}>{nameError}</span>}
+        {nameError && <span className={`mt-1 block text-xs ${ERROR_TEXT}`}>{nameError}</span>}
       </label>
 
       <ul className="mt-6 divide-y divide-line">
@@ -169,11 +169,11 @@ export function MembersSection() {
           const you = m.email === view.me.email;
           return (
             <li key={m.email} className="flex items-center justify-between gap-3 py-2">
-              <span className="min-w-0 truncate text-[15px] text-paper">
+              <span className="min-w-0 truncate text-base text-paper">
                 {m.email}
-                {you && <span className="ml-2 text-[12px] text-muted">You</span>}
+                {you && <span className="ml-2 text-xs text-muted">You</span>}
               </span>
-              <span className="flex shrink-0 items-center gap-2 text-[12px] text-muted">
+              <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
                 {roleLabel(m.role)}
                 {owner && !you && (
                   <button
@@ -191,8 +191,8 @@ export function MembersSection() {
         })}
         {view.invites.map((i) => (
           <li key={`invite-${i.email}`} className="flex items-center justify-between gap-3 py-2">
-            <span className="min-w-0 truncate text-[15px] text-muted">{i.email}</span>
-            <span className="flex shrink-0 items-center gap-2 text-[12px] text-muted">
+            <span className="min-w-0 truncate text-base text-muted">{i.email}</span>
+            <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
               Invited
               {owner && (
                 <button
@@ -230,13 +230,13 @@ export function MembersSection() {
               </button>
             </span>
           </label>
-          <span className="mt-2 block text-[12px] text-muted">They sign in with this email at adityajain.ca/provisions.</span>
-          {inviteNote && <span className="mt-2 block text-[13px] text-paper">{inviteNote}</span>}
+          <span className="mt-2 block text-xs text-muted">They sign in with this email at adityajain.ca/provisions.</span>
+          {inviteNote && <span className="mt-2 block text-sm text-paper">{inviteNote}</span>}
         </form>
       )}
 
-      {actionError && <p className={`mt-3 text-[13px] ${ERROR_TEXT}`}>{actionError}</p>}
-      {usage && <p className="mt-6 text-[13px] text-muted">{usageLine(usage.counts, usage.caps, usage.unlimited)}</p>}
+      {actionError && <p className={`mt-3 text-sm ${ERROR_TEXT}`}>{actionError}</p>}
+      {usage && <p className="mt-6 text-sm text-muted">{usageLine(usage.counts, usage.caps, usage.unlimited)}</p>}
 
       <div className="mt-6 border-t border-line pt-4">
         <button type="button" onClick={() => void leave()} className={linkBtn}>

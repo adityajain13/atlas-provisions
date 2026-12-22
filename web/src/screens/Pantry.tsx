@@ -19,7 +19,7 @@ import { Section } from '../components/Section';
 import { addBtn, fieldCls, linkBtn, removeIconBtn } from '../components/ui';
 import { formatPantryQty, inputStep, inputUnitLabel, steppedQty, storedQtyFromInput } from '../lib/pantryQty';
 
-const ERROR_TEXT = 'text-[#D98C7A]';
+const ERROR_TEXT = 'text-warnLight';
 const MAX_QTY = 10000;
 
 const categoryOf = (item: PantryItem): Category => INGREDIENT_BY_ID[item.ingredientId]?.category ?? 'pantry';
@@ -81,13 +81,13 @@ export default function Pantry() {
     return (
       <li
         key={`${highlight ? 'soon' : 'all'}-${item.id}`}
-        className={`flex items-center gap-2 border-b border-line2 py-2.5${
-          highlight ? ' lg:rounded-lg lg:border lg:border-line2 lg:bg-field lg:px-3' : ''
+        className={`flex items-center gap-2 border-b border-line py-2.5${
+          highlight ? ' lg:rounded-lg lg:border lg:border-line lg:bg-surface lg:px-3' : ''
         }`}
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] text-paper">{name}</p>
-          <p className="text-[13px] text-muted">
+          <p className="truncate text-base text-paper">{name}</p>
+          <p className="text-sm text-muted">
             {formatPantryQty(item.qty, item.unit, ing)} ·{' '}
             <span className={highlight ? 'text-herbLight' : undefined}>
               {expired ? `Expired ${formatUseBy(item.expiresOn)}` : `Use by ${formatUseBy(item.expiresOn)}`}
@@ -99,7 +99,7 @@ export default function Pantry() {
           aria-label={`Use less ${name}`}
           disabled={lower <= 0}
           onClick={() => changeQty(item, lower)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-[18px] text-paper disabled:opacity-30"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-lg text-paper disabled:opacity-30"
         >
           &minus;
         </button>
@@ -108,7 +108,7 @@ export default function Pantry() {
           aria-label={`Add more ${name}`}
           disabled={higher > MAX_QTY}
           onClick={() => changeQty(item, higher)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-[18px] text-paper disabled:opacity-30"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-lg text-paper disabled:opacity-30"
         >
           +
         </button>
@@ -134,8 +134,8 @@ export default function Pantry() {
         </div>
       </div>
 
-      {error && <p className={`mt-4 text-[13px] ${ERROR_TEXT}`}>Could not update the pantry: {error}</p>}
-      {items === null && !error && <p className="mt-10 text-[14px] text-muted">Loading&hellip;</p>}
+      {error && <p className={`mt-4 text-sm ${ERROR_TEXT}`}>Could not update the pantry: {error}</p>}
+      {items === null && !error && <p className="mt-10 text-sm text-muted">Loading&hellip;</p>}
 
       <div className="lg:mt-10 lg:flex lg:flex-col lg:gap-12 xl:grid xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start xl:gap-12">
         <div className="min-w-0 lg:flex lg:flex-col lg:gap-12">
@@ -157,7 +157,7 @@ export default function Pantry() {
             })}
 
           {items && items.length === 0 && (
-            <p className="mt-10 text-[14px] text-muted lg:mt-0">Nothing in the pantry yet. Add what you have below.</p>
+            <p className="mt-10 text-sm text-muted lg:mt-0">Nothing in the pantry yet. Add what you have below.</p>
           )}
         </div>
 
@@ -207,7 +207,7 @@ function AddForm({ onAdded }: { onAdded: (item: PantryItem) => void }) {
       {picked ? (
         <div>
           <div className="flex items-center justify-between">
-            <p className="text-[15px] text-paper">{picked.name}</p>
+            <p className="text-base text-paper">{picked.name}</p>
             <button type="button" onClick={() => setPicked(null)} className={linkBtn}>
               Change
             </button>
@@ -223,7 +223,7 @@ function AddForm({ onAdded }: { onAdded: (item: PantryItem) => void }) {
               value={qty}
               onChange={(e) => setQty(e.target.value)}
             />
-            <span className="text-[14px] text-muted">{inputUnitLabel(picked)}</span>
+            <span className="text-sm text-muted">{inputUnitLabel(picked)}</span>
             <button type="button" disabled={!valid || saving} onClick={add} className={addBtn}>
               Add
             </button>
@@ -232,7 +232,7 @@ function AddForm({ onAdded }: { onAdded: (item: PantryItem) => void }) {
       ) : (
         <IngredientPicker onPick={setPicked} />
       )}
-      {addError && <p className={`mt-3 text-[13px] ${ERROR_TEXT}`}>Could not add: {addError}</p>}
+      {addError && <p className={`mt-3 text-sm ${ERROR_TEXT}`}>Could not add: {addError}</p>}
     </Section>
   );
 }

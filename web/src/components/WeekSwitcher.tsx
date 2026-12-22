@@ -11,7 +11,7 @@ type Props = {
 };
 
 const NAV =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-[18px] leading-none text-paper outline-none hover:border-muted focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-30 disabled:hover:border-edge';
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge text-lg leading-none text-paper outline-none hover:bg-line/30 focus-visible:ring-2 focus-visible:ring-herb disabled:opacity-30 disabled:hover:border-edge';
 
 /** Steps through plan weeks: a previous and next arrow around the week's range, and a way back to this week. */
 export default function WeekSwitcher({ weekOf, current, first, last, onChange }: Props) {
@@ -20,23 +20,26 @@ export default function WeekSwitcher({ weekOf, current, first, last, onChange }:
   const n = weekOffset(weekOf, current);
 
   return (
-    // Centred on phones, where "This week" wraps onto a line of its own; left-aligned from sm up as before.
-    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-      <button type="button" aria-label="Previous week" disabled={before < first} onClick={() => onChange(before)} className={NAV}>
-        &lsaquo;
-      </button>
-      <div className="min-w-[11.5rem] px-1 text-center" aria-live="polite">
-        <p className="text-[11px] uppercase tracking-[0.14em] text-muted">{weekCaption(weekOf, current)}</p>
-        <p className="mt-0.5 text-[14px] text-paper tabular-nums">{weekRangeLabel(weekOf, current)}</p>
+    // Centred on phones, where "This week" sits on a line of its own; left-aligned from sm up as before.
+    <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-start">
+      {/* The arrows and the range stay on one row at any width. The range shrinks and wraps its own text. */}
+      <div className="flex w-full items-center justify-center gap-2 sm:w-auto">
+        <button type="button" aria-label="Previous week" disabled={before < first} onClick={() => onChange(before)} className={NAV}>
+          &lsaquo;
+        </button>
+        <div className="min-w-0 flex-1 px-1 text-center sm:flex-none sm:min-w-[11.5rem]" aria-live="polite">
+          <p className="text-xs uppercase tracking-wider text-muted">{weekCaption(weekOf, current)}</p>
+          <p className="mt-0.5 text-sm text-paper tabular-nums">{weekRangeLabel(weekOf, current)}</p>
+        </div>
+        <button type="button" aria-label="Next week" disabled={after > last} onClick={() => onChange(after)} className={NAV}>
+          &rsaquo;
+        </button>
       </div>
-      <button type="button" aria-label="Next week" disabled={after > last} onClick={() => onChange(after)} className={NAV}>
-        &rsaquo;
-      </button>
       {n !== 0 && (
         <button
           type="button"
           onClick={() => onChange(current)}
-          className="flex min-h-11 sm:ml-1 items-center rounded-md px-2 text-[13px] text-herb outline-none hover:text-herbLight focus-visible:ring-2 focus-visible:ring-herb"
+          className="flex min-h-11 items-center rounded-lg px-2 text-sm text-herb outline-none hover:text-herbLight focus-visible:ring-2 focus-visible:ring-herb sm:ml-1"
         >
           This week
         </button>

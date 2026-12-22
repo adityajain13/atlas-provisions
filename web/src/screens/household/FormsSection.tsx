@@ -36,7 +36,7 @@ export function StorageSection({ h, update }: { h: Household; update: Update }) 
                 type="button"
                 aria-pressed={on}
                 onClick={() => patch({ containers: level })}
-                className={`h-11 rounded-md text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
+                className={`h-11 rounded-lg text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb ${
                   on ? 'bg-herb font-medium text-ink' : 'text-muted'
                 }`}
               >
@@ -49,8 +49,8 @@ export function StorageSection({ h, update }: { h: Household; update: Update }) 
 
       <ul className="mt-4">
         <li>
-          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line2">
-            <span className="text-[15px] text-paper">Freezer space</span>
+          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line">
+            <span className="text-base text-paper">Freezer space</span>
             <input
               type="checkbox"
               role="switch"
@@ -61,8 +61,8 @@ export function StorageSection({ h, update }: { h: Household; update: Update }) 
           </label>
         </li>
         <li>
-          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line2">
-            <span className="text-[15px] text-paper">Ziplock bags</span>
+          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line">
+            <span className="text-base text-paper">Ziplock bags</span>
             <input
               type="checkbox"
               role="switch"
@@ -73,8 +73,8 @@ export function StorageSection({ h, update }: { h: Household; update: Update }) 
           </label>
         </li>
         <li>
-          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line2">
-            <span className="text-[15px] text-paper">Freezer ziplock bags</span>
+          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 border-b border-line">
+            <span className="text-base text-paper">Freezer ziplock bags</span>
             <input
               type="checkbox"
               role="switch"
@@ -114,9 +114,9 @@ export function FormsSection({ h, update }: { h: Household; update: Update }) {
           return (
             <li
               key={g.key}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line2 py-3"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line py-3"
             >
-              <span className="text-[15px] text-paper">{g.label}</span>
+              <span className="text-base text-paper">{g.label}</span>
               <div className="flex flex-wrap gap-2">
                 {g.forms.map((f) => {
                   const on = kept.includes(f);

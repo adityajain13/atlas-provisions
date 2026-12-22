@@ -96,14 +96,14 @@ export function AccessSection() {
   if (loadError) {
     return (
       <Section title="App access" caption={ACCESS_CAPTION}>
-        <p className={`text-[14px] ${ERROR_TEXT}`}>Could not load: {loadError}</p>
+        <p className={`text-sm ${ERROR_TEXT}`}>Could not load: {loadError}</p>
       </Section>
     );
   }
   if (!view) {
     return (
       <Section title="App access" caption={ACCESS_CAPTION}>
-        <p className="text-[14px] text-muted">Loading&hellip;</p>
+        <p className="text-sm text-muted">Loading&hellip;</p>
       </Section>
     );
   }
@@ -116,13 +116,13 @@ export function AccessSection() {
           return (
             <li key={entry.email} className="flex items-start justify-between gap-3 py-2">
               <span className="min-w-0">
-                <span className="block truncate text-[15px] text-paper">
+                <span className="block truncate text-base text-paper">
                   {entry.email}
-                  {you && <span className="ml-2 text-[12px] text-muted">You</span>}
+                  {you && <span className="ml-2 text-xs text-muted">You</span>}
                 </span>
-                <span className="block text-[12px] text-muted">{accessSourceLabel(entry.source)}</span>
+                <span className="block text-xs text-muted">{accessSourceLabel(entry.source)}</span>
                 {entry.household && (
-                  <span className="block truncate text-[12px] text-muted">
+                  <span className="block truncate text-xs text-muted">
                     {entry.household.name} · {roleLabel(entry.household.role)}
                   </span>
                 )}
@@ -162,7 +162,7 @@ export function AccessSection() {
             </button>
           </span>
         </label>
-        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-[14px] text-paper">
+        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-paper">
           <input
             type="checkbox"
             className="h-5 w-5 shrink-0"
@@ -173,8 +173,8 @@ export function AccessSection() {
         </label>
       </form>
 
-      {note && <p className="mt-3 text-[13px] text-paper">{note}</p>}
-      {actionError && <p className={`mt-3 text-[13px] ${ERROR_TEXT}`}>{actionError}</p>}
+      {note && <p className="mt-3 text-sm text-paper">{note}</p>}
+      {actionError && <p className={`mt-3 text-sm ${ERROR_TEXT}`}>{actionError}</p>}
     </Section>
   );
 }

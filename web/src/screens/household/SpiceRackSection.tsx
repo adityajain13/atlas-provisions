@@ -69,7 +69,7 @@ export function SpiceRackSection({ h, update }: { h: Household; update: Update }
                           checked={kept.has(id)}
                           onChange={(e) => setKept(id, e.target.checked)}
                         />
-                        <span className="text-[15px] text-paper">{INGREDIENT_BY_ID[id]?.name ?? id}</span>
+                        <span className="text-base text-paper">{INGREDIENT_BY_ID[id]?.name ?? id}</span>
                       </label>
                     </li>
                   ))}

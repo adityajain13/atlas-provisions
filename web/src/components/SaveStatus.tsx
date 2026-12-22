@@ -183,7 +183,7 @@ function timeLabel(at: number): string {
   return new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
 }
 
-const PILL = 'inline-flex items-center gap-2 rounded-full border border-line2 px-2.5 py-1 text-[12px] whitespace-nowrap';
+const PILL = 'inline-flex items-center gap-2 rounded-full border border-line px-2.5 py-1 text-xs whitespace-nowrap';
 
 /** The save pill. Sits next to the page heading (desktop) or under it (phone). Renders nothing before the first load. */
 export function SaveStatus() {
@@ -222,7 +222,7 @@ export function SaveStatus() {
   } else if (status.kind === 'error') {
     body = (
       <span className="flex items-center gap-2">
-        <span className="text-[#E5806F]" title={status.message}>
+        <span className="text-warnLight" title={status.message}>
           Not saved
         </span>
         {status.retry && (

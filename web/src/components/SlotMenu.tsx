@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { addBtn, eyebrow, fieldCls } from './ui';
 import { hasMoreBelow } from '../lib/timeCaps';
+import { useScrollLock } from './scrollLock';
 
 export interface SlotMenuItem {
   key: string;
@@ -47,6 +48,8 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
   const [customError, setCustomError] = useState<string | null>(null);
   // Rows below the visible part of the list: shows the bottom fade.
   const [more, setMore] = useState(false);
+  // A phone sheet holds the page still behind it. The desktop popover closes on scroll instead.
+  useScrollLock();
 
   // Desktop: beside the cell. Below it when it fits, else above, else pinned to the screen with its own scroll.
   useLayoutEffect(() => {
@@ -147,13 +150,13 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
   const phone = !desktop;
   // Only the list scrolls. The title and current value stay above it, and the custom row stays last in it.
   const panel = phone
-    ? 'fixed inset-x-0 bottom-0 z-30 max-h-[85vh] rounded-t-2xl border border-b-0 border-edge bg-field pb-[env(safe-area-inset-bottom)]'
-    : 'fixed z-30 max-h-[calc(100vh-32px)] w-72 rounded-xl border border-edge bg-field shadow-lg';
+    ? 'sheet-up fixed inset-x-0 bottom-0 z-30 flex max-h-[75dvh] flex-col rounded-t-2xl border border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)]'
+    : 'fixed z-30 max-h-[calc(100vh-32px)] w-72 rounded-xl border border-line bg-surface shadow-lg';
   const rowH = phone ? 'h-11' : 'h-10';
 
   return (
     <>
-      {phone && <div aria-hidden="true" className="fixed inset-0 z-20 bg-black/60" />}
+      {phone && <div aria-hidden="true" className="sheet-fade fixed inset-0 z-20 bg-black/60" />}
       <div
         ref={ref}
         role="dialog"
@@ -164,16 +167,16 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
       >
         {phone && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-full bg-edge" />}
         <div className="px-4 pb-2 pt-3">
-          <p className="text-[15px] font-medium text-paper">{title}</p>
-          <p className="text-[12px] text-muted">{subtitle}</p>
+          <p className="text-base font-medium text-paper">{title}</p>
+          <p className="text-xs text-muted">{subtitle}</p>
         </div>
-        <div className="relative">
+        <div className={`relative ${phone ? 'flex min-h-0 flex-col' : ''}`}>
           <div
             ref={listRef}
             role="menu"
             aria-label={label}
             onScroll={syncMore}
-            className={`relative overflow-y-auto ${phone ? 'max-h-[50vh]' : 'max-h-72'}`}
+            className={`relative overflow-y-auto overscroll-contain ${phone ? 'min-h-0' : 'max-h-72'}`}
           >
             {items.map((item) => (
               <button
@@ -183,13 +186,13 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
                 aria-checked={item.checked === true}
                 data-cap-item
                 onClick={() => onPick(item.key)}
-                className={`flex ${rowH} w-full items-center justify-between px-4 text-left text-[15px] hover:bg-chip/50 focus-visible:bg-chip/60 focus-visible:outline-none ${
+                className={`flex ${rowH} w-full items-center justify-between px-4 text-left text-base hover:bg-field/50 focus-visible:bg-field/60 focus-visible:outline-none ${
                   item.checked ? 'text-herbLight' : 'text-paper'
                 }`}
               >
                 <span>
                   {item.label}
-                  {item.note && <span className="ml-2 text-[12px] text-muted">{item.note}</span>}
+                  {item.note && <span className="ml-2 text-xs text-muted">{item.note}</span>}
                 </span>
                 {item.checked && (
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -206,7 +209,7 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
                 aria-expanded={customOpen}
                 aria-controls="slot-custom-form"
                 onClick={() => setCustomOpen((v) => !v)}
-                className={`flex ${rowH} w-full items-center px-4 text-left text-[15px] text-paper hover:bg-chip/50 focus-visible:bg-chip/60 focus-visible:outline-none`}
+                className={`flex ${rowH} w-full items-center px-4 text-left text-base text-paper hover:bg-field/50 focus-visible:bg-field/60 focus-visible:outline-none`}
               >
                 {custom.label}
               </button>
@@ -220,7 +223,7 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
           )}
         </div>
         {custom && customOpen && (
-          <form id="slot-custom-form" noValidate onSubmit={submitCustom} className="border-t border-line2 px-4 pb-4 pt-3">
+          <form id="slot-custom-form" noValidate onSubmit={submitCustom} className="border-t border-line px-4 pb-4 pt-3">
             <label className="block">
               <span className={eyebrow}>{custom.hint}</span>
               <span className="mt-2 flex gap-2">
@@ -245,7 +248,7 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
               </span>
             </label>
             {customError && (
-              <p role="alert" className="mt-2 text-[12px] text-[#D98C7A]">
+              <p role="alert" className="mt-2 text-xs text-warnLight">
                 {customError}
               </p>
             )}
