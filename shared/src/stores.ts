@@ -65,13 +65,16 @@ export function slugifyName(text: string): string {
 }
 
 // How a household picks between stores whose totals are close. 'cheapest' always takes the lowest total.
-// 'prefer' keeps the higher-ranked store (the store list's order) unless a lower-ranked one saves at least minSaving.
+// 'prefer' keeps the higher-ranked store (the store list's order) unless a lower-ranked one saves enough on an item.
 export const STORE_PREFERENCE_MODES = ['cheapest', 'prefer'] as const;
 export type StorePreferenceMode = (typeof STORE_PREFERENCE_MODES)[number];
 
+/** In 'prefer' mode a cheaper store must save the lesser of minSaving and this share of the top store's price for the item's packs. */
+export const PREFER_SAVING_SHARE = 0.25;
+
 export interface StorePreference {
   mode: StorePreferenceMode;
-  /** Dollars a lower-ranked store must save before it wins. 0 to 50. */
+  /** Dollars a lower-ranked store must save on an item before it takes the item (capped at PREFER_SAVING_SHARE of its price). 0 to 50. */
   minSaving: number;
 }
 

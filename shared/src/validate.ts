@@ -9,7 +9,7 @@ import { cheapest, collectOffers, packsFor, type Offer } from './offers';
 import { formatUseBy, subtractPantry, type PantryItem } from './pantry';
 import type { Deal } from './scoring';
 import { alwaysBuyId, nameHasWord } from './itemRules';
-import type { StorePreference } from './stores';
+import { PREFER_SAVING_SHARE, type StorePreference } from './stores';
 import { avoidedDish } from './dishes';
 import { allowedForms, FORM_GROUP_LABEL, FORM_LABEL, formGroupOf } from './forms';
 import { nutrientTotals, round2, unitLabel } from './units';
@@ -173,9 +173,11 @@ const costOf = (offer: Offer, qty: number) => packsFor(qty, offer.packQty) * off
  * The offer one item takes from the stores in a subset.
  * - cheapest: the lowest unit price (the old rule).
  * - prefer: the store ranked highest (earliest in `stores`) takes the item, unless the cheapest offer for this item
- *   saves at least minSaving dollars against it. The saving is measured on the item's packs, not per unit.
+ *   saves at least min(minSaving, PREFER_SAVING_SHARE of the top store's cost) on the item's packs. So a cheap item
+ *   can switch on a quarter of its price, and a dear one needs the full minSaving. Measured on packs, not per unit.
+ * Exported for the store-choice tests.
  */
-function pickOffer(options: Offer[], qty: number, stores: string[], pref: StorePreference): Offer | undefined {
+export function pickOffer(options: Offer[], qty: number, stores: string[], pref: StorePreference): Offer | undefined {
   if (options.length === 0) return undefined;
   if (pref.mode === 'cheapest') return cheapest(options);
   const rank = (o: Offer) => stores.indexOf(o.store);
@@ -185,7 +187,9 @@ function pickOffer(options: Offer[], qty: number, stores: string[], pref: StoreP
     const b = costOf(best, qty);
     return c < b - CENTS || (Math.abs(c - b) <= CENTS && rank(o) < rank(best)) ? o : best;
   });
-  if (low.store !== top.store && costOf(low, qty) <= costOf(top, qty) - pref.minSaving + CENTS) return low;
+  const topCost = costOf(top, qty);
+  const needed = Math.min(pref.minSaving, PREFER_SAVING_SHARE * topCost);
+  if (low.store !== top.store && topCost - costOf(low, qty) >= needed - CENTS) return low;
   return top;
 }
 

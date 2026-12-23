@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HouseholdSchema, ItemRuleSchema, defaultHousehold, type Household } from './index';
 import { DEFAULT_STORE_PREFERENCE } from './stores';
 import { estimateOffers, collectOffers, type Offer } from './offers';
-import { assignStores, buildList, pinsOf, subsetsCached, subsetsUpTo, validate, type ValidateContext } from './validate';
+import { assignStores, buildList, pickOffer, pinsOf, subsetsCached, subsetsUpTo, validate, type ValidateContext } from './validate';
 import { INGREDIENTS } from './catalog';
 import type { FixedCost } from './fixed';
 import type { ItemRule } from './index';
@@ -60,8 +60,9 @@ describe('buildList: prefer mode (ranked stores)', () => {
     expect(list[0]).toMatchObject({ store: 'B', total: 4 });
   });
 
-  it('does not switch when the saving is just under minSaving', () => {
-    const under = [deal('broccoli', 'A', 6.99), deal('broccoli', 'B', 4)];
+  it('does not switch a dear item when the saving is just under minSaving', () => {
+    // $20 item: the threshold is min($3, 25% of $20 = $5) = $3, and the saving is $2.99.
+    const under = [deal('broccoli', 'A', 20), deal('broccoli', 'B', 17.01)];
     const list = buildList(meal([{ id: 'broccoli', qty: 1 }]), NO_FIXED, under, [], ['A', 'B'], 2, [], [], {
       preference: { mode: 'prefer', minSaving: 3 },
     });
@@ -387,5 +388,65 @@ describe('assignStores: memoised subsets match the walk', () => {
             const input = shuffle([letters[i]!, letters[j]!, letters[k]!]);
             expect(subsetsCached(input, size)).toEqual(subsetsUpTo(input, size));
           }
+  });
+});
+
+describe('pickOffer: prefer mode saves the lesser of minSaving and a quarter of the item price', () => {
+  // One pack of one unit each, so the pack price is the cost. T is ranked first.
+  const offer = (store: string, price: number): Offer => ({ ingredientId: 'x', store, pricePerUnit: price, packQty: 1, packPrice: price });
+  const pick = (t: number, w: number, minSaving = 3) =>
+    pickOffer([offer('T', t), offer('W', w)], 1, ['T', 'W'], { mode: 'prefer', minSaving })?.store;
+
+  it('switches a $5 item to a store $1.30 cheaper (a quarter of $5 is $1.25)', () => {
+    expect(pick(5, 3.7)).toBe('W');
+  });
+
+  it('keeps a $5 item when the saving is $1, under a quarter of its price', () => {
+    expect(pick(5, 4)).toBe('T');
+  });
+
+  it('keeps a $20 item when the cheaper store saves only $2', () => {
+    expect(pick(20, 18)).toBe('T');
+  });
+
+  it('switches a $20 item when the cheaper store saves $3, the full minSaving', () => {
+    expect(pick(20, 17)).toBe('W');
+  });
+
+  it('switches at exactly a quarter of a cheap item when minSaving is larger than that', () => {
+    expect(pick(4, 3, 50)).toBe('W');
+  });
+
+  it('is unchanged in cheapest mode: the lowest cost wins, whatever the ranking', () => {
+    expect(pickOffer([offer('T', 5), offer('W', 4)], 1, ['T', 'W'], { mode: 'cheapest', minSaving: 3 })?.store).toBe('W');
+  });
+
+  it('measures the saving on the packs bought, not per unit', () => {
+    // Two units needed. T sells one unit at $2.50 ($5 for two). W sells a four-pack at $3.60, one pack covers both ($3.60).
+    // Saving $1.40 against a $1.25 threshold (a quarter of $5): W.
+    const t = offer('T', 2.5);
+    const w = { ...offer('W', 3.6), packQty: 4 };
+    expect(pickOffer([t, w], 2, ['T', 'W'], { mode: 'prefer', minSaving: 3 })?.store).toBe('W');
+  });
+});
+
+describe('buildList: a cheap item moves to a cheaper store already on the trip', () => {
+  it('sends a $5 item to the second store when that store is on the trip anyway and saves a quarter', () => {
+    // Salmon is $10 cheaper at W, so W is on the trip. Broccoli is $5 at T and $3.70 at W: $1.30 saved, over a quarter.
+    const deals = [deal('salmon-fillet', 'T', 30), deal('salmon-fillet', 'W', 20), deal('broccoli', 'T', 5), deal('broccoli', 'W', 3.7)];
+    const list = buildList(meal([{ id: 'salmon-fillet', qty: 1 }, { id: 'broccoli', qty: 1 }]), NO_FIXED, deals, [], ['T', 'W'], 2, [], [], {
+      preference: { mode: 'prefer', minSaving: 3 },
+    });
+    expect(storeOf(list, 'salmon-fillet')).toBe('W');
+    expect(storeOf(list, 'broccoli')).toBe('W');
+  });
+
+  it('keeps the $5 item at the top store when the saving is under a quarter', () => {
+    // Eggs are only sold at T, so both stores are on the trip.
+    const deals = [deal('salmon-fillet', 'T', 30), deal('salmon-fillet', 'W', 20), deal('broccoli', 'T', 5), deal('broccoli', 'W', 4), deal('eggs-large', 'T', 4)];
+    const list = buildList(meal([{ id: 'salmon-fillet', qty: 1 }, { id: 'broccoli', qty: 1 }, { id: 'eggs-large', qty: 1 }]), NO_FIXED, deals, [], ['T', 'W'], 2, [], [], {
+      preference: { mode: 'prefer', minSaving: 3 },
+    });
+    expect(storeOf(list, 'broccoli')).toBe('T');
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
+  PREFER_SAVING_SHARE,
   formatPostalCode,
   normalizePostalCode,
   type Household,
@@ -237,7 +238,7 @@ const PREFERENCE_CHOICES: { mode: StorePreference['mode']; label: string }[] = [
   { mode: 'prefer', label: 'Prefer my top stores' },
 ];
 
-/** The dollar amount a higher-ranked store may cost more by before a lower-ranked one is taken. Typed freely; saved when valid. */
+/** The dollar amount a cheaper, lower-ranked store must save on an item before it is taken. Typed freely; saved when valid. */
 function MinSavingField({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const [draft, setDraft] = useState(String(value));
   // A saved value that changes from elsewhere replaces the draft.
@@ -246,7 +247,7 @@ function MinSavingField({ value, onChange }: { value: number; onChange: (n: numb
   }, [value]);
   return (
     <label className="mt-4 flex flex-wrap items-center gap-2 text-base text-paper">
-      <span>Switch to a lower-ranked store only if it saves at least $</span>
+      <span>Switch store when it saves at least $</span>
       <input
         type="number"
         inputMode="decimal"
@@ -263,6 +264,9 @@ function MinSavingField({ value, onChange }: { value: number; onChange: (n: numb
         onBlur={() => setDraft(String(value))}
         className="h-11 w-24 rounded-lg border border-edge bg-field px-3 text-base text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
       />
+      <span>
+        on an item, or {Math.round(PREFER_SAVING_SHARE * 100)}% of its price on cheaper items.
+      </span>
     </label>
   );
 }
