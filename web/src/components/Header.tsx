@@ -7,6 +7,8 @@ type HeaderProps = {
   action?: ReactNode;
   /** The save pill. Beside the heading on desktop, under it on phone. */
   status?: ReactNode;
+  /** Phone only: a back link between the brand row and the title. */
+  back?: ReactNode;
   size?: 'md' | 'lg';
   // Login sits outside the app shell, so it keeps the brand row on desktop too.
   desktopBrand?: boolean;
@@ -22,17 +24,18 @@ export function Brand() {
   );
 }
 
-export function Header({ title, subtitle, action, status, size = 'md', desktopBrand = false }: HeaderProps) {
+export function Header({ title, subtitle, action, status, back, size = 'md', desktopBrand = false }: HeaderProps) {
   return (
     <header className="pt-8 lg:pt-0">
       <div className={`flex items-center justify-between gap-4${desktopBrand ? '' : ' lg:hidden'}`}>
         <Brand />
         {action}
       </div>
+      {back && <div className="mt-4 lg:hidden">{back}</div>}
       {subtitle && <p className="mt-6 text-sm text-muted lg:mt-0">{subtitle}</p>}
       <div className={status ? 'lg:flex lg:items-baseline lg:gap-4' : undefined}>
         <h1
-          className={`${subtitle ? 'mt-2 lg:mt-1' : 'mt-6 lg:mt-0'} font-display font-semibold tracking-tight text-paper lg:text-5xl lg:leading-tight ${
+          className={`${subtitle ? 'mt-2 lg:mt-1' : back ? 'mt-1 lg:mt-0' : 'mt-6 lg:mt-0'} font-display font-semibold tracking-tight text-paper lg:text-5xl lg:leading-tight ${
             'text-4xl leading-tight'
           }`}
         >

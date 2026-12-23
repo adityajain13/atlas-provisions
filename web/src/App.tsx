@@ -78,6 +78,7 @@ function SignedInRoutes() {
         <Route path="/list" element={<List />} />
         <Route path="/plan" element={<Plan />} />
         <Route path="/household" element={<HouseholdScreen />} />
+        <Route path="/household/:group" element={<HouseholdScreen />} />
         <Route path="/pantry" element={<Pantry />} />
         <Route path="/setup" element={<Setup />} />
         <Route path="*" element={<Navigate to="/" replace />} />

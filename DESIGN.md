@@ -239,6 +239,7 @@ These are in Atlas Provisions and not in Atlas Finances.
 - **Planner grids:** the time-caps and who's-eating grids share one layout. Day headers are 36px tall, row headers match
   the cell height, and a bulk "Set to" action and "Clear selection" are 44px. Cells are 44px tall, and 48px on a desktop
   in the who's-eating grid.
+- **Household:** an index of five groups; each group is its own page (two panes on desktop).
 
 ## Do's and Don'ts
 

@@ -430,7 +430,7 @@ export default function Plan() {
           />
         </label>
         <Link
-          to="/household"
+          to="/household/food"
           className="flex min-h-[48px] items-center justify-between border-b border-line"
         >
           <span className="text-base text-paper">Variety rules</span>
