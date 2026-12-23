@@ -186,6 +186,26 @@ describe('POST /plan/:weekOf/meals/:mealId/to-pantry', () => {
     ]);
   });
 
+  it('with merge, adds each amount to the in-date item already there, and keeps the stored item’s dates', async () => {
+    const { env, cookie, raw, hh } = await setupWeek();
+    raw
+      .prepare('INSERT INTO pantry_items (household_id, id, ingredient_id, qty, unit, added_on, expires_on, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(hh, 'sc-old', 'sour-cream', 0.3, 'kg', '2026-10-30', '2099-01-01', 'receipt');
+    const res = await toPantry(DINNER, { merge: true, items: [{ ingredientId: 'sour-cream', qty: 0.2 }, { ingredientId: 'jasmine-rice', qty: 0.4 }] }, cookie, env as never);
+
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { added: { id: string; ingredientId: string; qty: number; expiresOn: string }[] };
+    expect(body.added.map((i) => [i.ingredientId, i.qty])).toEqual([
+      ['sour-cream', 0.5],
+      ['jasmine-rice', 0.4],
+    ]);
+    expect(body.added[0]!.id).toBe('sc-old');
+    expect(body.added[0]!.expiresOn).toBe('2099-01-01');
+    const sour = rows<{ id: string; qty: number; expires_on: string; added_on: string }>(raw, "SELECT id, qty, expires_on, added_on FROM pantry_items WHERE household_id = ? AND ingredient_id = 'sour-cream'", hh);
+    expect(sour).toEqual([{ id: 'sc-old', qty: 0.5, expires_on: '2099-01-01', added_on: '2026-10-30' }]);
+    expect(rows(raw, "SELECT id FROM pantry_items WHERE household_id = ? AND ingredient_id = 'jasmine-rice'", hh)).toHaveLength(1);
+  });
+
   it('refuses an ingredient the meal does not use, and leaves the pantry alone', async () => {
     const { env, cookie, raw, hh } = await setupWeek();
     const res = await toPantry(DINNER, { items: [{ ingredientId: 'sour-cream', qty: 0.1 }, { ingredientId: 'honey', qty: 0.1 }] }, cookie, env as never);

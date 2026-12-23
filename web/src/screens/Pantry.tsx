@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CATEGORY_ORDER,
   INGREDIENT_BY_ID,
@@ -15,6 +16,7 @@ import { SaveStatus, useSaveScope, useSaveStatus } from '../components/SaveStatu
 import { Page } from '../components/Page';
 import { IngredientPicker } from '../components/IngredientPicker';
 import { ReceiptFlow } from '../components/ReceiptFlow';
+import { bridge, sharedReceiptFile } from '../lib/androidApp';
 import { Section } from '../components/Section';
 import { addBtn, fieldCls, linkBtn, removeIconBtn } from '../components/ui';
 import { formatPantryQty, inputStep, inputUnitLabel, steppedQty, storedQtyFromInput } from '../lib/pantryQty';
@@ -46,6 +48,23 @@ export default function Pantry() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  // Shared to the Android app: the receipt photo comes once, through the app's bridge. The param is then removed.
+  const [params, setParams] = useSearchParams();
+  const [sharedReceipt, setSharedReceipt] = useState<File | null>(null);
+  const sharedAsked = useRef(false);
+  useEffect(() => {
+    if (params.get('receipt') !== 'shared' || sharedAsked.current) return;
+    sharedAsked.current = true;
+    setSharedReceipt(sharedReceiptFile(bridge()?.takeSharedReceipt?.()));
+    setParams(
+      (prev) => {
+        prev.delete('receipt');
+        return prev;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
 
   const today = torontoDate();
   const soon = items ? expiringSoon(items, today) : [];
@@ -130,7 +149,7 @@ export default function Pantry() {
           <Header title="Pantry" subtitle={subtitle} status={<SaveStatus />} />
         </div>
         <div className="mt-6 lg:mt-0 lg:w-[380px] lg:shrink-0">
-          <ReceiptFlow onSaved={reload} />
+          <ReceiptFlow onSaved={reload} sharedFile={sharedReceipt} />
         </div>
       </div>
 

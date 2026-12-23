@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   DAY_LONG,
   SLOTS,
@@ -56,6 +56,7 @@ import { defaultDay, planToWeek, type Rateable, type ViewMeal, type ViewWeek } f
 import { swappedMessage, swapPreview } from '../lib/swap';
 import { WAITING_TEXT, progressText, timingLine } from '../lib/planProgress';
 import { useChecks } from '../lib/useChecks';
+import { refreshWidgets } from '../lib/androidApp';
 
 const RING = 'outline-none focus-visible:ring-2 focus-visible:ring-herb';
 
@@ -155,6 +156,32 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
   useSaveScope('sync', source.status === 'plan');
   // One set of ticks for both prep checklists (phone and desktop), so they never disagree.
   const { checks, toggle } = useChecks(source.status === 'plan' ? source.plan.weekOf : null);
+  // A home-screen widget can open one meal: ?meal=<id> shows its side panel (desktop) or full-screen view (phone).
+  // The param is then removed, so Back does not open the meal again.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedMeal = searchParams.get('meal');
+  useEffect(() => {
+    if (!linkedMeal || source.status !== 'plan') return;
+    let found: { day: Day; meal: ViewMeal } | null = null;
+    for (const d of planToWeek(source.plan, names, statuses).days) {
+      const meal = d.meals.find((m) => m.id === linkedMeal);
+      if (meal) {
+        found = { day: d.key, meal };
+        break;
+      }
+    }
+    if (found) {
+      if (window.matchMedia('(min-width: 1024px)').matches) setOpenMeal(found);
+      else setSheetMeal(found);
+    }
+    setSearchParams(
+      (prev) => {
+        prev.delete('meal');
+        return prev;
+      },
+      { replace: true },
+    );
+  }, [linkedMeal, source, names, statuses, setSearchParams]);
 
   useEffect(() => {
     let alive = true;
@@ -359,6 +386,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
       const result = await track(run(), undefined, { busy: 'Planning…' });
       // The reload makes the List and prep screens show the new plan as well, and the marks the swap left.
       await reloadWeek(result);
+      refreshWidgets();
       exitChoosing();
       setProgressModal(null);
       setHighlight(result.added);
@@ -393,6 +421,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     try {
       const saved = await track(setMealStatus(plan.weekOf, id, mergeStatus(statuses[id], patch)));
       setStatuses((prev) => ({ ...prev, [id]: saved }));
+      refreshWidgets();
       if (patch.status === 'skipped' || patch.madeName !== undefined) {
         afterMiss(id, patch.status === 'skipped' ? patch.reason : undefined);
       }
@@ -414,6 +443,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
         delete next[mealId];
         return next;
       });
+      refreshWidgets();
     } catch (e) {
       setStatusError(errorMessage(e));
     } finally {
@@ -431,6 +461,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
         Promise.all(ids.map(async (id) => [id, await setMealStatus(plan.weekOf, id, mergeStatus(statuses[id], patchFor(id)))] as const)),
       );
       setStatuses((prev) => ({ ...prev, ...Object.fromEntries(saved) }));
+      refreshWidgets();
     } catch (e) {
       setStatusError(errorMessage(e));
     } finally {
@@ -530,6 +561,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     try {
       const restored = await track(undoSwap(plan.weekOf));
       await reloadWeek(restored);
+      refreshWidgets();
       setUndo(null);
       setHighlight([]);
     } catch (e) {

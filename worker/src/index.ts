@@ -50,6 +50,10 @@ import {
   normalizePostalCode,
   siteOffers,
   type Offer,
+  isRealIsoDate,
+  sundayOnOrBefore,
+  widgetPrepDate,
+  widgetView,
 } from '@provisions/shared';
 import type { ZodError } from 'zod';
 import flyerFixture from '../fixtures/flyer-sample.json';
@@ -77,6 +81,7 @@ import {
   loadPantryItem,
   loadPlan,
   loadPlanData,
+  mergePantryQty,
   RATING_WINDOW_DAYS,
   loadRatings,
   plansBetween,
@@ -772,6 +777,12 @@ app.post(`${API}/pantry`, async (c) => {
   const catalog = INGREDIENT_BY_ID[ingredientId];
   if (!catalog) return c.text(`Unknown ingredient: ${ingredientId}`, 400);
 
+  const householdId = c.get('householdId');
+  if (parsed.data.merge) {
+    const merged = await mergePantryQty(c.env.DB, householdId, { ingredientId, unit: catalog.baseUnit, today: torontoDate(), qty });
+    if (merged) return c.json({ ...merged, merged: true }, 200);
+  }
+
   const addedOn = parsed.data.addedOn ?? torontoDate();
   const item: PantryItem = {
     id: newId(),
@@ -782,7 +793,7 @@ app.post(`${API}/pantry`, async (c) => {
     expiresOn: parsed.data.expiresOn ?? defaultExpiry(ingredientId, addedOn),
     source: 'manual',
   };
-  await insertPantryItem(c.env.DB, c.get('householdId'), item);
+  await insertPantryItem(c.env.DB, householdId, item);
   return c.json(item, 201);
 });
 
@@ -854,6 +865,35 @@ app.get(`${API}/plan/:weekOf`, async (c) => {
   return c.json({ ...plan, statuses: await loadWeekStatuses(c.env.DB, householdId, weekOf) });
 });
 
+// The home-screen widget's day: today's meals, the list's ticks, the prep for the prep day and the week's budget.
+// Read only, and no Claude call. The list is rebuilt the way GET /plan/:weekOf rebuilds it. `date` is the phone's
+// local date; it defaults to today in Toronto.
+app.get(`${API}/widget`, async (c) => {
+  const noStore = { 'Cache-Control': 'no-store' };
+  const date = c.req.query('date') || torontoDate();
+  if (!isRealIsoDate(date)) return c.json({ error: 'date must be a real YYYY-MM-DD date' }, 400, noStore);
+
+  const householdId = c.get('householdId');
+  const weekOf = sundayOnOrBefore(date);
+  const household = await loadHousehold(c.env.DB, householdId);
+  const stored = await loadPlan(c.env.DB, householdId, weekOf);
+  const plan = stored ? await healStoredList(c.env, householdId, stored, new Date()) : null;
+  // The prep day can fall in the next week, whose plan holds its minutes.
+  const prepWhen = widgetPrepDate(date, household.prepDay);
+  const prepWeek = prepWhen ? sundayOnOrBefore(prepWhen.date) : weekOf;
+  const prepPlan = prepWeek === weekOf ? plan : await loadPlan(c.env.DB, householdId, prepWeek);
+
+  const view = widgetView({
+    date,
+    household,
+    plan,
+    checks: plan ? await loadChecks(c.env.DB, householdId, weekOf) : { list: {}, prep: {}, updatedAt: null },
+    statuses: plan ? await loadWeekStatuses(c.env.DB, householdId, weekOf) : {},
+    prepPlan,
+  });
+  return c.json(view, 200, noStore);
+});
+
 // Marks a planned meal as skipped, or as made something else, or notes guests joining it. Replaces the meal's row.
 // Any week with a saved plan, past weeks too: the record is what happened.
 app.put(`${API}/plan/:weekOf/meals/:mealId/status`, async (c) => {
@@ -910,25 +950,37 @@ app.post(`${API}/plan/:weekOf/meals/:mealId/to-pantry`, async (c) => {
   const meal = plan.meals.find((m) => m.id === c.req.param('mealId'));
   if (!meal) return c.text('No such meal in this week', 404);
 
-  const addedOn = torontoDate();
-  const added: PantryItem[] = [];
+  const today = torontoDate();
+  const pending: PantryItem[] = [];
   for (const { ingredientId, qty } of parsed.data.items) {
     const catalog = INGREDIENT_BY_ID[ingredientId];
     if (!catalog) return c.text(`Unknown ingredient: ${ingredientId}`, 400);
     if (!meal.ingredients.some((i) => i.ingredientId === ingredientId)) {
       return c.text(`${catalog.name} is not an ingredient of that meal`, 400);
     }
-    added.push({
+    pending.push({
       id: newId(),
       ingredientId,
       qty,
       unit: catalog.baseUnit,
-      addedOn,
-      expiresOn: defaultExpiry(ingredientId, addedOn),
+      addedOn: today,
+      expiresOn: defaultExpiry(ingredientId, today),
       source: 'plan-leftover',
     });
   }
-  for (const item of added) await insertPantryItem(c.env.DB, householdId, item);
+  // With merge, an amount adds to the household's in-date item of that ingredient; the response lists the item as it now stands.
+  const added: PantryItem[] = [];
+  for (const item of pending) {
+    const merged = parsed.data.merge
+      ? await mergePantryQty(c.env.DB, householdId, { ingredientId: item.ingredientId, unit: item.unit, today, qty: item.qty })
+      : null;
+    if (merged) {
+      added.push(merged);
+    } else {
+      await insertPantryItem(c.env.DB, householdId, item);
+      added.push(item);
+    }
+  }
   return c.json({ added }, 201);
 });
 

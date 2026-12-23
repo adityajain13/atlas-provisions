@@ -277,6 +277,7 @@ export * from './offers';
 export * from './plan';
 export * from './grid';
 export * from './fixed';
+export * from './widget';
 export * from './validate';
 export * from './pantry';
 export * from './ratings';

@@ -17,6 +17,7 @@ import { ItemRulesSection } from './ItemRulesSection';
 import { LearnedSection } from './LearnedSection';
 import { MembersSection } from './MembersSection';
 import { PeopleSection } from './PeopleSection';
+import { PhoneAppSection } from './PhoneAppSection';
 import { ScheduleSection, PrepSection } from './ScheduleSection';
 import { SpiceRackSection } from './SpiceRackSection';
 import { StoresSection } from './StoresSection';
@@ -70,6 +71,7 @@ export default function HouseholdScreen() {
             <VarietySection h={h} update={update} />
             <BudgetSection h={h} update={update} />
             <StoresSection h={h} update={update} />
+            <PhoneAppSection />
           </div>
         </div>
       )}

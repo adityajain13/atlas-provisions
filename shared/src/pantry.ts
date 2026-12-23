@@ -18,12 +18,16 @@ export const PantryItemSchema = z.object({
 });
 export type PantryItem = z.infer<typeof PantryItemSchema>;
 
-/** Body for POST /pantry. The unit comes from the catalogue, and the expiry defaults from shelf life. */
+/**
+ * Body for POST /pantry. The unit comes from the catalogue, and the expiry defaults from shelf life. With `merge`, the
+ * quantity adds to the household's existing in-date item of that ingredient instead of making a new row, when there is one.
+ */
 export const PantryCreateSchema = z.object({
   ingredientId: z.string().min(1),
   qty: z.number().positive('Quantity must be more than zero').max(MAX_QTY),
   addedOn: IsoDateSchema.optional(),
   expiresOn: IsoDateSchema.optional(),
+  merge: z.boolean().optional(),
 });
 export type PantryCreate = z.infer<typeof PantryCreateSchema>;
 
@@ -38,9 +42,11 @@ export type PantryPatch = z.infer<typeof PantryPatchSchema>;
 
 /**
  * Body for POST /plan/:weekOf/meals/:mealId/to-pantry: the unused amounts of a planned meal's ingredients, in base
- * units. Each ingredient appears once. The Worker checks each one is in that meal.
+ * units. Each ingredient appears once. The Worker checks each one is in that meal. With `merge`, each amount adds to the
+ * household's existing in-date item of that ingredient when there is one (see PantryCreateSchema).
  */
 export const PantryFromPlanSchema = z.object({
+  merge: z.boolean().optional(),
   items: z
     .array(
       z.object({

@@ -282,7 +282,10 @@ export async function clearMealStatus(weekOf: string, mealId: string): Promise<v
   await ensureOk(await authFetch(`${BASE}/plan/${weekOf}/meals/${encodeURIComponent(mealId)}/status`, { method: 'DELETE' }));
 }
 
-/** Puts a planned meal's unused ingredient amounts (base units) into the pantry as plan leftovers. Returns the new items. */
+/**
+ * Puts a planned meal's unused ingredient amounts (base units) into the pantry as plan leftovers. Each amount adds to the
+ * household's in-date item of that ingredient when there is one (merge). Returns the items as they now stand.
+ */
 export async function addPlanLeftovers(
   weekOf: string,
   mealId: string,
@@ -292,7 +295,7 @@ export async function addPlanLeftovers(
     await authFetch(`${BASE}/plan/${weekOf}/meals/${encodeURIComponent(mealId)}/to-pantry`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items, merge: true }),
     }),
     (raw) => (raw as { added: PantryItem[] }).added,
   );

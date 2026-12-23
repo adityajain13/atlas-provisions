@@ -12,6 +12,7 @@ import {
   type Slot,
   SLOTS,
   cuisineByKey,
+  eatersLabel,
 } from '@provisions/shared';
 import { headlineName } from './headline';
 import { DAY_SHORT } from './labels';
@@ -121,14 +122,6 @@ export function weekLabel(weekOf: string): string {
 }
 
 const ingredientName = (id: string) => INGREDIENT_BY_ID[id]?.name ?? id;
-
-function eatersLabel(eaters: string[], people: Map<string, string>): string {
-  if (eaters.length === 0) return '';
-  if (eaters.length === 1) return people.get(eaters[0]!) ?? 'Guest';
-  const allHousehold = eaters.every((id) => people.has(id));
-  if (eaters.length === 2 && allHousehold) return 'Both';
-  return `${eaters.length} people`;
-}
 
 /** Price per base unit for each ingredient on the list, from its pack. */
 function unitPrices(list: ListItem[]): Map<string, number> {

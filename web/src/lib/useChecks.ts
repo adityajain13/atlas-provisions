@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CheckKind, Checks } from '@provisions/shared';
 import { bulkChecks, errorMessage, getChecks, setCheck } from '../api';
 import { useSaveStatus } from '../components/SaveStatus';
+import { refreshWidgets } from './androidApp';
 import {
   NO_PENDING,
   addPending,
@@ -132,6 +133,7 @@ export function useChecks(weekOf: string | null) {
         if (weekRef.current !== week) return; // The reader moved to another week meanwhile.
         setPending((p) => settlePending(p, kind, id, seq));
         setServer((s) => setServerTick(s, kind, id, checked));
+        refreshWidgets();
       };
       track(save(), save).catch(() => {}); // track() shows a failure in the save pill.
     },

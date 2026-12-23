@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   INGREDIENT_BY_ID,
   LOW_CONFIDENCE,
@@ -43,7 +43,7 @@ const money = (n: number) => `$${n.toFixed(2)}`;
  * date, the ingredient for each line, quantity, what goes in the pantry), then Save. The matches
  * and prices are written by the worker. Calls onSaved so the pantry list can reload.
  */
-export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
+export function ReceiptFlow({ onSaved, sharedFile = null }: { onSaved: () => void; sharedFile?: File | null }) {
   const { track } = useSaveStatus();
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [photo, setPhoto] = useState<string | null>(null);
@@ -101,6 +101,11 @@ export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
     const file = e.target.files?.[0];
     e.target.value = ''; // so the same photo can be picked again
     if (!file) return;
+    await takeFile(file);
+  }
+
+  // A photo from the file picker, or one shared into the Android app: both are read the same way.
+  async function takeFile(file: File) {
     setSaveError(null);
     try {
       const jpeg = await photoToJpeg(file);
@@ -110,6 +115,14 @@ export function ReceiptFlow({ onSaved }: { onSaved: () => void }) {
       setPhase({ kind: 'error', message: 'Could not read that photo. Try another.' });
     }
   }
+
+  // A receipt shared into the app arrives once. It starts the flow as if it had been picked.
+  const takenShared = useRef<File | null>(null);
+  useEffect(() => {
+    if (!sharedFile || takenShared.current === sharedFile) return;
+    takenShared.current = sharedFile;
+    void takeFile(sharedFile);
+  }, [sharedFile]);
 
   function patchRow(index: number, patch: Partial<Row>) {
     setRows((rs) => rs.map((r) => (r.index === index ? { ...r, ...patch } : r)));

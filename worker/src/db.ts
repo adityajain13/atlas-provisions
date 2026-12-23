@@ -370,6 +370,32 @@ export async function insertPantryItem(db: D1Database, householdId: string, item
 }
 
 /** Set quantity and use-by date. Returns false when the household has no item with that id. */
+/**
+ * Adds `qty` to the household's soonest-expiring item of this ingredient and unit whose use-by date is `today` or later.
+ * One UPDATE, so the sum is taken in the database. Its use-by date and added date stay as they were. Returns the item
+ * as it now stands, or null when there is no such item (the caller then inserts a new one).
+ */
+export async function mergePantryQty(
+  db: D1Database,
+  householdId: string,
+  match: { ingredientId: string; unit: PantryItem['unit']; today: string; qty: number },
+): Promise<PantryItem | null> {
+  const row = await db
+    .prepare(
+      `UPDATE pantry_items SET qty = ROUND(qty + ?, 6)
+       WHERE household_id = ? AND id = (
+         SELECT id FROM pantry_items
+         WHERE household_id = ? AND ingredient_id = ? AND unit = ? AND expires_on >= ?
+         ORDER BY expires_on, added_on, id
+         LIMIT 1
+       )
+       RETURNING *`,
+    )
+    .bind(match.qty, householdId, householdId, match.ingredientId, match.unit, match.today)
+    .first<PantryRow>();
+  return row ? toPantryItem(row) : null;
+}
+
 export async function updatePantryItem(db: D1Database, householdId: string, item: PantryItem): Promise<boolean> {
   const res = await db
     .prepare('UPDATE pantry_items SET qty = ?, expires_on = ? WHERE household_id = ? AND id = ?')
