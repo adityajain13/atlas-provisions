@@ -156,6 +156,25 @@ describe('GET /plan/:weekOf rebuilds a stale list for the current week', () => {
   });
 });
 
+describe('a rebuild does not add "not in the available list" issues', () => {
+  it('re-prices without flagging ingredients the deals do not cover, and keeps ones the saved plan already had', async () => {
+    const { raw, env, cookies } = await setup([OWNER], { ANTHROPIC_API_KEY: 'test-key' });
+    const doc = household();
+    const hh = await householdWith(raw, env, cookies[OWNER]!, OWNER, doc);
+    flyerEggs(raw);
+    const saved = { check: 'unknown-ingredient' as const, severity: 'error' as const, message: 'saved when planned' };
+    insertPlan(raw, hh, storedPlan(doc, SUNDAY, { issues: [saved] as MealPlan['issues'] }));
+
+    const res = await call(`${H}/plan/${SUNDAY}`, { headers: { cookie: cookies[OWNER]! } }, env);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as MealPlan;
+    expect(body.listVersion).toBe(LIST_VERSION);
+    // Milk is not on any deal: the rebuild prices it but adds no "not in the available list" issue for it.
+    expect(body.issues.filter((i) => i.check === 'unknown-ingredient')).toEqual([saved]);
+  });
+});
+
 describe('GET /plan/:weekOf leaves past weeks alone', () => {
   it('returns a stale past-week list unchanged and does not save it', async () => {
     const { raw, env, cookies } = await setup([OWNER], { ANTHROPIC_API_KEY: 'test-key' });

@@ -33,6 +33,11 @@ export interface RelistContext {
 // kept from the saved plan as they were.
 const KEPT_CHECKS: ReadonlySet<ValidationIssue['check']> = new Set(['prep', 'prep-timing', 'prep-ref', 'prices']);
 
+// Checks a rebuild leaves out of the fresh run: "not in the available list" judges the planner's ingredient picks against
+// that run's available list, which a rebuild never had, so every regular-priced ingredient would be flagged. The saved
+// plan's own copies of these (from when it was planned) are kept as they were.
+const SKIPPED_FRESH: ReadonlySet<ValidationIssue['check']> = new Set(['unknown-ingredient']);
+
 /** The issues without repeats, first occurrence kept. */
 function uniqueIssues(issues: ValidationIssue[]): ValidationIssue[] {
   const seen = new Set<string>();
@@ -65,7 +70,8 @@ export function rebuildList(plan: MealPlan, ctx: RelistContext): MealPlan {
     guests: plan.guests ?? {},
   });
   const fresh = evaluateWeek(frame, plan.meals, [], plan.notes);
-  const kept = plan.issues.filter((i) => KEPT_CHECKS.has(i.check));
+  const kept = plan.issues.filter((i) => KEPT_CHECKS.has(i.check) || SKIPPED_FRESH.has(i.check));
+  const freshIssues = fresh.issues.filter((i) => !SKIPPED_FRESH.has(i.check));
   return {
     ...plan,
     list: fresh.list,
@@ -73,7 +79,7 @@ export function rebuildList(plan: MealPlan, ctx: RelistContext): MealPlan {
     totalCost: fresh.totalCost,
     fixedCost: fresh.fixedCost,
     fixedMeals: fresh.fixedMeals,
-    issues: uniqueIssues([...fresh.issues, ...kept]),
+    issues: uniqueIssues([...freshIssues, ...kept]),
     listVersion: LIST_VERSION,
   };
 }
