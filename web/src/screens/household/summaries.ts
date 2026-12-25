@@ -49,7 +49,9 @@ export function foodSummary(h: Household): string {
   const often = CUISINES.filter((c) => cuisineLevel(h.cuisines, c.key) === 'often').map((c) => c.label);
   const favourites = often.length > 0 ? `${often.slice(0, FAVOURITES_SHOWN).join(', ')} often` : 'No favourite cuisines';
   const never = h.itemRules.filter((r) => r.rule === 'never').length;
-  return [favourites, never === 0 ? 'No never-buy rules' : count(never, 'never-buy rule')].join(SEPARATOR);
+  const parts = [favourites, never === 0 ? 'No never-buy rules' : count(never, 'never-buy rule')];
+  if (h.recipeDetail === 'detailed') parts.push('detailed steps');
+  return parts.join(SEPARATOR);
 }
 
 export function kitchenSummary(h: Household): string {

@@ -47,6 +47,7 @@ export function isVegetable(id: string): boolean {
 export function toPlannedMeals(
   raw: RawMeal[],
   cells: SlotCell[],
+  stepCap = 6, // most steps kept per meal: a detailed household's plan has more (see the planner prompt)
 ): { meals: PlannedMeal[]; issues: ValidationIssue[] } {
   const meals: PlannedMeal[] = [];
   const issues: ValidationIssue[] = [];
@@ -72,7 +73,7 @@ export function toPlannedMeals(
       activeMinutes: Number.isFinite(r.activeMinutes) ? Math.max(0, r.activeMinutes) : 0,
       ...(r.usesLeftoversFrom ? { usesLeftoversFrom: r.usesLeftoversFrom } : {}),
       ...(r.makesLeftoversFor ? { makesLeftoversFor: r.makesLeftoversFor } : {}),
-      steps: r.steps.slice(0, 6),
+      steps: r.steps.slice(0, stepCap),
       tags: [...r.tags],
       ...(cuisineKey(r.cuisine) ? { cuisine: cuisineKey(r.cuisine) } : {}),
     });

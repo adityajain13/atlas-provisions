@@ -21,6 +21,7 @@ import { LearnedSection } from './LearnedSection';
 import { MembersSection } from './MembersSection';
 import { PeopleSection } from './PeopleSection';
 import { PhoneAppSection } from './PhoneAppSection';
+import { RecipeStepsSection } from './RecipeStepsSection';
 import { PrepSection, ScheduleSection } from './ScheduleSection';
 import { SpiceRackSection } from './SpiceRackSection';
 import { StoresSection } from './StoresSection';
@@ -131,6 +132,7 @@ function GroupSections({ group, h, update }: { group: GroupKey; h: Household; up
           <ItemRulesSection h={h} update={update} />
           <FormsSection h={h} update={update} />
           <VarietySection h={h} update={update} />
+          <RecipeStepsSection h={h} update={update} />
           <LearnedSection />
         </>
       );

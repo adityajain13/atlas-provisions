@@ -29,10 +29,15 @@ import { PREP_RULES, PREP_STEP_PROPERTIES } from './prep';
 const LEFTOVER_CHAIN_CAP = 2;
 /** Shelf life under this many days is sent per item; longer ones are left out. */
 const SHORT_SHELF_DAYS = 7;
+/** Most steps a meal may have in a detailed household's plan. A short household keeps 4 (see the rules). */
+export const DETAILED_STEP_LIMIT = 10;
+/** The rule a detailed household's week adds. Its variant is cached like the prep and swap variants. */
+const DETAILED_STEPS_RULE =
+  "Steps are detailed: 5–10 steps per cooked meal; each step gives the heat level or oven temperature (°F and °C), timings, the amount of each ingredient used in that step, and a doneness cue (e.g. 'until golden and the onions are soft, about 8 minutes'). Mention resting, seasoning to taste and how to hold leftovers where it matters.";
 
-/** The rules every week is planned by. `prep` and `leftovers` add their rules when the week has them. */
-function baseRules(opts: { prep: boolean; leftovers: boolean }): string[] {
-  return [
+/** The rules every week is planned by. `prep` and `leftovers` add their rules when the week has them; `detailed` swaps in the longer steps. */
+function baseRules(opts: { prep: boolean; leftovers: boolean; detailed?: boolean }): string[] {
+  const rules = [
     'You plan a week of home-cooked meals for a budget-conscious household in Ontario, Canada.',
     'Fill ONLY the meals in `slots`; each lists who eats it. Scale quantities to that headcount. Do not plan `fixedMeals`.',
     'Use ONLY ingredient ids from `available`, which holds everything the household may buy or use. Only salt, pepper, oil and water are assumed. Items with `shelfLifeDays` keep under a week; the rest keep longer.',
@@ -70,6 +75,12 @@ function baseRules(opts: { prep: boolean; leftovers: boolean }): string[] {
     'If `feedback` is present, the previous plan broke these checks: fix every error listed there and keep what already worked.',
     'Return the plan only via the submit_plan tool.',
   ];
+  if (!opts.detailed) return rules;
+  // The step limit of the short rule does not apply: the detailed rule sets the steps, right after it.
+  const i = rules.findIndex((r) => r.startsWith('Keep output short'));
+  rules[i] = rules[i]!.replace('at most 4 steps per meal (under 90 characters each)', 'steps as the next rule sets');
+  rules.splice(i + 1, 0, DETAILED_STEPS_RULE);
+  return rules;
 }
 
 const SWAP_RULES = (prep: boolean): string[] => [
@@ -92,17 +103,18 @@ const memoised = (key: string, build: () => string): string => {
  * The system prompt for one kind of week. Prep rules come in only with a prep day; the leftover-chain sentence only when
  * the week has chains to make. Built once per variant, so every attempt of a week sends the same bytes.
  */
-export function plannerSystem(opts: { prep: boolean; leftovers: boolean; region?: 'CA' | 'US' }): string {
+export function plannerSystem(opts: { prep: boolean; leftovers: boolean; region?: 'CA' | 'US'; detailed?: boolean }): string {
+  const key = `${opts.prep ? 1 : 0}${opts.leftovers ? 1 : 0}${opts.detailed ? 'd' : ''}`;
   if (opts.region === 'US') {
     // A US household: the place is the US, and ingredient names follow US grocery shelves. Canada keeps its text as it was.
-    return memoised(`base-us:${opts.prep ? 1 : 0}${opts.leftovers ? 1 : 0}`, () =>
+    return memoised(`base-us:${key}`, () =>
       baseRules(opts)
         .map((rule) => rule.replace('a budget-conscious household in Ontario, Canada.', 'a budget-conscious household in the United States.'))
         .concat('Ingredient names: use US grocery names (cilantro, scallions, zucchini).')
         .join('\n'),
     );
   }
-  return memoised(`base:${opts.prep ? 1 : 0}${opts.leftovers ? 1 : 0}`, () => baseRules(opts).join('\n'));
+  return memoised(`base:${key}`, () => baseRules(opts).join('\n'));
 }
 
 /** The block added for a swap or repair, where `keptMeals` is in the payload: the rest of the week stays as it is. */
@@ -193,12 +205,40 @@ export interface SubmitPlanTool {
 }
 
 let noPrepTool: SubmitPlanTool | undefined;
+const detailedTools = new Map<boolean, SubmitPlanTool>();
+
+/** The same tool with a detailed household's step limit and description: the steps are longer than 90 characters. */
+function withDetailedSteps(tool: SubmitPlanTool): SubmitPlanTool {
+  const schema = tool.input_schema as typeof SUBMIT_PLAN_SCHEMA.input_schema;
+  const meal = schema.properties.meals.items;
+  const steps = {
+    type: 'array',
+    maxItems: DETAILED_STEP_LIMIT,
+    items: { type: 'string', description: 'One cooking step, with its heat or oven temperature, timing, the amounts it uses, and how to tell it is done' },
+    description: `At most ${DETAILED_STEP_LIMIT} steps. Leftover meals have none.`,
+  };
+  return {
+    ...tool,
+    input_schema: {
+      ...schema,
+      properties: { ...schema.properties, meals: { ...schema.properties.meals, items: { ...meal, properties: { ...meal.properties, steps } } } },
+    },
+  };
+}
 
 /**
  * The submit_plan tool for a week. Without a prep day the `prep` property is left out of the schema: a clone, built once,
- * so the shared tool object is never changed.
+ * so the shared tool object is never changed. A detailed household gets a clone with more steps per meal.
  */
-export function submitPlanTool(prep: boolean): SubmitPlanTool {
+export function submitPlanTool(prep: boolean, detailed = false): SubmitPlanTool {
+  if (detailed) {
+    let tool = detailedTools.get(prep);
+    if (!tool) {
+      tool = withDetailedSteps(submitPlanTool(prep));
+      detailedTools.set(prep, tool);
+    }
+    return tool;
+  }
   if (prep) return SUBMIT_PLAN_SCHEMA;
   if (!noPrepTool) {
     const properties = Object.fromEntries(Object.entries(SUBMIT_PLAN_SCHEMA.input_schema.properties).filter(([k]) => k !== 'prep'));
@@ -390,6 +430,7 @@ export interface PlannerPayload {
   ingredientFeedback?: FeedbackSignals; // what the household skipped or replaced in past meals, when there is any
   prepDay?: Day; // only when the household has a prep day
   cravingDinners?: Partial<Record<Day, string>>; // the dinner each ingredient craving must feature in, by day key
+  recipeDetail?: 'detailed'; // only for a household that wants detailed recipe steps (the system prompt says how)
   keptMeals?: KeptMealPayload[];
   replacing?: string[];
   swapNote?: string;
@@ -497,6 +538,7 @@ export function buildPayload(input: PayloadInput): PlannerPayload {
     storage: household.storage,
     ...(hasFeedback ? { ingredientFeedback: feedback } : {}),
     ...(household.prepDay ? { prepDay: household.prepDay } : {}),
+    ...(household.recipeDetail === 'detailed' ? { recipeDetail: 'detailed' as const } : {}),
     ...(input.cravingDinners && Object.keys(input.cravingDinners).length > 0 ? { cravingDinners: input.cravingDinners } : {}),
     ...(input.keptMeals
       ? {

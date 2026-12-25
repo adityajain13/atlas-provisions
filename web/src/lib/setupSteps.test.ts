@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS, SLOTS, defaultCuisines, defaultHousehold, type Household } from '@provisions/shared';
+import { DAYS, SLOTS, defaultHousehold, type Household } from '@provisions/shared';
 import { canAdvance, clampStep, stepDone } from './setupSteps';
 
 const person = { id: 'ann', name: 'Ann', dietTags: [], allergies: [] };
@@ -16,7 +16,7 @@ function fresh(over: Partial<Household> = {}): Household {
 describe('stepDone', () => {
   it('has nothing done on a fresh household', () => {
     const h = fresh();
-    for (const step of [2, 3, 4, 5, 6, 7]) expect(stepDone(h, step)).toBe(false);
+    for (const step of [2, 3, 4, 5, 7]) expect(stepDone(h, step)).toBe(false);
   });
 
   it('marks people done once anyone is added', () => {
@@ -43,14 +43,9 @@ describe('stepDone', () => {
     expect(stepDone(fresh({ defaultBudget: 200 }), 5)).toBe(true);
   });
 
-  it('marks food done by a dish or item rule, or a cuisine that is not at its default', () => {
-    expect(stepDone(fresh({ avoidDishes: ['slaw'] }), 6)).toBe(true);
-    expect(stepDone(fresh({ itemRules: [{ id: 'r1', name: 'Milk', rule: 'always' }] }), 6)).toBe(true);
-    const cuisines = defaultCuisines();
-    const first = Object.keys(cuisines)[0]!;
-    const changed = cuisines[first] === 'never' ? 'often' : 'never';
-    expect(stepDone(fresh({ cuisines: { ...cuisines, [first]: changed } }), 6)).toBe(true);
-    expect(stepDone(fresh({ cuisines }), 6)).toBe(false);
+  it('always marks food done, since recipe steps always has a value', () => {
+    expect(stepDone(fresh(), 6)).toBe(true);
+    expect(stepDone(fresh({ recipeDetail: 'detailed' }), 6)).toBe(true);
   });
 
   it('marks safety and kitchen done by an allergy, owned equipment, storage or spice rack changes', () => {

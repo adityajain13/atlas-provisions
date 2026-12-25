@@ -52,6 +52,7 @@ import {
   type ValidateContext,
 } from '@provisions/shared';
 import {
+  DETAILED_STEP_LIMIT,
   buildAvailable,
   buildPayload,
   leftoverChainsOf,
@@ -553,7 +554,8 @@ function systemFor(step: Step, prepDay: Day | null, household: Household): Syste
   const swap = swapStyle(step);
   const leftovers = !swap && leftoverChainsOf(step.cells) > 0;
   const region = regionOf(household.postalCode) ?? undefined;
-  return { cached: plannerSystem({ prep, leftovers, region }), ...(swap ? { uncached: swapPrompt(prep) } : {}) };
+  const detailed = household.recipeDetail === 'detailed';
+  return { cached: plannerSystem({ prep, leftovers, region, detailed }), ...(swap ? { uncached: swapPrompt(prep) } : {}) };
 }
 
 /** One model call for a step, checked against the whole week. A step with nothing to write is checked without a call. */
@@ -563,7 +565,11 @@ async function attemptStep(job: WeekJob, step: Step): Promise<Attempt> {
 
   const payload = payloadFor(frame, step);
   const raw = await job.client.submitPlan(systemFor(step, job.prepDay, frame.household), payload);
-  const { meals: everyNew, issues: shapeIssues } = toPlannedMeals(raw.meals, frame.cells);
+  const { meals: everyNew, issues: shapeIssues } = toPlannedMeals(
+    raw.meals,
+    frame.cells,
+    frame.household.recipeDetail === 'detailed' ? DETAILED_STEP_LIMIT : undefined,
+  );
 
   let merged: PlannedMeal[] = everyNew;
   const strays: ValidationIssue[] = [];

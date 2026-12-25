@@ -200,10 +200,14 @@ export const HouseholdSchema = z.object({
   onHandCustom: z.array(z.string().trim().min(1).max(60)).max(100).default([]),
   // Prefer produce that is in season in Ontario this month. Off: the planner ignores the calendar.
   preferSeasonal: z.boolean().default(true),
+  // How detailed the recipe steps are: 'short' (a few quick steps) or 'detailed' (temperatures, timings, amounts, doneness cues).
+  // Stored households without it get 'short'.
+  recipeDetail: z.enum(['short', 'detailed']).default('short'),
   // False while the first-time setup wizard is unfinished. Missing means done, so existing households never see it.
   setupDone: z.boolean().optional(),
 });
 export type Household = z.infer<typeof HouseholdSchema>;
+export type RecipeDetail = Household['recipeDetail'];
 
 const DEFAULT_STORE_IDS = ['no-frills', 'freshco', 'food-basics', 'walmart'];
 
@@ -246,6 +250,7 @@ export function defaultHousehold(): Household {
     onHand: [...DEFAULT_ON_HAND],
     onHandCustom: [],
     preferSeasonal: true,
+    recipeDetail: 'short',
   };
 }
 

@@ -1,5 +1,9 @@
 import type { RawPlan } from '@provisions/shared';
 import { splitPayload, submitPlanTool, type PlannerPayload } from './prompt';
+
+/** Output room for a plan. A detailed plan writes more steps per meal, so it gets 25% more (see submitPlan). */
+const PLAN_MAX_TOKENS = 16000;
+const DETAILED_PLAN_MAX_TOKENS = Math.round(PLAN_MAX_TOKENS * 1.25); // 20000, well within the model's output limit
 import { PREP_TOOL, type PrepClient } from './prep';
 import { answerFrom, answerOnlyInstruction, retryMessages, textOf, type ContentBlock } from '../toolAnswer';
 
@@ -283,8 +287,11 @@ export function anthropicClient(
   return {
     async submitPlan(system, payload) {
       // The tool has a `prep` property only for a household with a prep day. The payload is sent split: shared, then varying.
-      const tool = submitPlanTool((payload as Partial<PlannerPayload> | null)?.prepDay !== undefined);
-      const input = (await callTool(apiKey, model, system, splitPayload(payload as PlannerPayload), tool, fetchImpl, 16000)) as
+      const planned = payload as Partial<PlannerPayload> | null;
+      const detailed = planned?.recipeDetail === 'detailed';
+      const tool = submitPlanTool(planned?.prepDay !== undefined, detailed);
+      const maxTokens = detailed ? DETAILED_PLAN_MAX_TOKENS : PLAN_MAX_TOKENS;
+      const input = (await callTool(apiKey, model, system, splitPayload(payload as PlannerPayload), tool, fetchImpl, maxTokens)) as
         | Partial<RawPlan>
         | undefined;
       if (!input || !Array.isArray(input.meals)) {

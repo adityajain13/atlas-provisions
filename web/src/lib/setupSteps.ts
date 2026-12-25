@@ -3,7 +3,6 @@ import {
   DEFAULT_ON_HAND,
   DEFAULT_STORAGE,
   SLOTS,
-  defaultCuisines,
   defaultHousehold,
   type Household,
 } from '@provisions/shared';
@@ -55,11 +54,9 @@ export function stepDone(h: Household, step: number): boolean {
       return h.stores.some((s) => s.enabled);
     case 5:
       return h.defaultBudget !== defaults.defaultBudget;
-    case 6: {
-      const base = defaultCuisines();
-      const cuisineChanged = Object.entries(h.cuisines).some(([key, level]) => base[key] !== level);
-      return h.avoidDishes.length > 0 || h.itemRules.length > 0 || cuisineChanged;
-    }
+    case 6:
+      // Recipe steps is on the food step and always has a value (its default counts), so the step is always done.
+      return true;
     case 7: {
       const onHandChanged =
         JSON.stringify([...h.onHand].sort()) !== JSON.stringify([...DEFAULT_ON_HAND].sort());

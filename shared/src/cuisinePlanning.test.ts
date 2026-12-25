@@ -193,3 +193,18 @@ describe('validate: cuisine warnings', () => {
     expect(cuisineIssues([dinner('a', [])])).toEqual([]);
   });
 });
+
+describe('toPlannedMeals: step cap', () => {
+  const cells: SlotCell[] = [{ day: 'mon', slot: 'dinner', eaters: ['ann'] }];
+  const raw = (steps: string[]): RawMeal => ({ id: 'mon-dinner', slotId: 'mon-dinner', name: 'Soup', ingredients: [], activeMinutes: 10, steps, tags: [] });
+  const eight = Array.from({ length: 8 }, (_, i) => `step ${i + 1}`);
+
+  it('keeps six steps by default, as before', () => {
+    expect(toPlannedMeals([raw(eight)], cells).meals[0]!.steps).toHaveLength(6);
+  });
+
+  it('keeps up to the cap a detailed plan passes', () => {
+    expect(toPlannedMeals([raw(eight)], cells, 10).meals[0]!.steps).toEqual(eight);
+    expect(toPlannedMeals([raw(eight)], cells, 4).meals[0]!.steps).toHaveLength(4);
+  });
+});

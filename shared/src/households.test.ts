@@ -135,3 +135,16 @@ describe('seasonal preference and staples with no catalogue id', () => {
     expect(parsed.onHandCustom).toEqual(['Lao Gan Ma']);
   });
 });
+
+describe('recipe step detail', () => {
+  it('defaults to short for a household saved before it existed', () => {
+    const { recipeDetail: _r, ...older } = defaultHousehold();
+    expect(HouseholdSchema.parse(older).recipeDetail).toBe('short');
+    expect(defaultHousehold().recipeDetail).toBe('short');
+  });
+
+  it('keeps detailed, and rejects any other value', () => {
+    expect(HouseholdSchema.parse({ ...defaultHousehold(), recipeDetail: 'detailed' }).recipeDetail).toBe('detailed');
+    expect(HouseholdSchema.safeParse({ ...defaultHousehold(), recipeDetail: 'long' }).success).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import type { Household } from '@provisions/shared';
 import { Logo } from '../components/Logo';
 import { SaveStatus } from '../components/SaveStatus';
 import { Section } from '../components/Section';
+import { RecipeDetailControl, recipeDetailLabel } from '../components/RecipeDetailControl';
 import { linkBtn, primaryBtn, secondaryBtn } from '../components/ui';
 import { useHouseholdDoc, type HouseholdUpdate } from '../lib/useHouseholdDoc';
 import { SETUP_STEPS, SETUP_STEP_COUNT, canAdvance, clampStep, stepDone } from '../lib/setupSteps';
@@ -316,6 +317,9 @@ function StepBody({
           <CuisinesSection h={h} update={update} />
           <DishesSection h={h} update={update} />
           <ItemRulesSection h={h} update={update} />
+          <Section title="How detailed should recipe steps be?">
+            <RecipeDetailControl value={h.recipeDetail} onChange={(next) => update((prev) => ({ ...prev, recipeDetail: next }))} />
+          </Section>
         </>
       );
 
@@ -361,7 +365,13 @@ function Summary({ h, onOpen }: { h: Household; onOpen: (step: number) => void }
               <div className="min-w-0">
                 <p className="text-base text-paper">{s.short}</p>
                 <p className={`text-sm ${done ? 'text-herbLight' : REQUIRED_STEPS.has(s.step) ? 'text-warnLight' : 'text-muted'}`}>
-                  {done ? 'Done' : REQUIRED_STEPS.has(s.step) ? 'Needed before your first plan' : 'Using defaults'}
+                  {s.step === 6
+                    ? `Done · Recipe steps: ${recipeDetailLabel(h.recipeDetail)}`
+                    : done
+                      ? 'Done'
+                      : REQUIRED_STEPS.has(s.step)
+                        ? 'Needed before your first plan'
+                        : 'Using defaults'}
                 </p>
               </div>
             </div>

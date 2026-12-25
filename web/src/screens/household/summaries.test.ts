@@ -98,6 +98,13 @@ describe('foodSummary', () => {
     expect(foodSummary(h)).toBe('Indian, Italian often · 2 never-buy rules');
   });
 
+  it('adds detailed steps only when the household wants them', () => {
+    expect(foodSummary(base({ cuisines: cuisinesAt('sometimes'), recipeDetail: 'short' }))).toBe('No favourite cuisines · No never-buy rules');
+    expect(foodSummary(base({ cuisines: cuisinesAt('sometimes'), recipeDetail: 'detailed' }))).toBe(
+      'No favourite cuisines · No never-buy rules · detailed steps',
+    );
+  });
+
   it('handles no favourites and one rule', () => {
     const h = base({
       cuisines: cuisinesAt('sometimes'),
