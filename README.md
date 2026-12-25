@@ -2,6 +2,8 @@
 
 Weekly meal planner for a household. It reads the local grocery flyers, plans the week's meals around the deals, your budget and what everyone can eat, then gives you a shopping list split by store.
 
+Works with Canadian postal codes and US ZIP codes. A US ZIP gets flyer deals and typical prices; Canadian extras are Loblaw shelf prices and T&T sync.
+
 **Live:** [adityajain.ca/provisions](https://adityajain.ca/provisions) (sign-in is allow-listed)
 
 <img src="docs/screenshots/week.png" alt="Week view">

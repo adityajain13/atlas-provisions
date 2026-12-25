@@ -4,6 +4,7 @@
 // through to check the key themselves (see BEARER_PATHS in authMiddleware).
 import { Hono } from 'hono';
 import { loadHousehold } from './db';
+import { CANADA_ONLY_MESSAGE, isUsHousehold } from './canadaOnly';
 import type { AuthMiddlewareEnv, SessionVars } from './authMiddleware';
 import { SYNC_KEY_LABEL_MAX, SyncKeyCapError, bearerKey, cleanLabel, createSyncKey, keyHolder, listSyncKeys, revokeSyncKey } from './syncKeys';
 import { ingestTntResults, tntPlan, tntResultsProblem, tntStatus, TNT_BODY_BYTES, type TntResultIn } from './tntSync';
@@ -60,6 +61,7 @@ tntSyncRoutes.delete('/sync-keys/:id', async (c) => {
 tntSyncRoutes.get('/tnt-sync/status', async (c) => {
   const householdId = c.get('householdId');
   const household = await loadHousehold(c.env.DB, householdId);
+  if (isUsHousehold(household)) return c.text(CANADA_ONLY_MESSAGE, 400);
   return c.json(await tntStatus(c.env.DB, householdId, household, new Date()));
 });
 
@@ -87,6 +89,7 @@ tntSyncRoutes.get('/tnt-sync/plan', async (c) => {
   const auth = await syncHousehold(c);
   if ('response' in auth) return auth.response;
   const headers = { ...corsHeaders(c.req.header('Origin')), 'Cache-Control': 'no-store' };
+  if (isUsHousehold(await loadHousehold(c.env.DB, auth.householdId))) return jsonWith({ error: CANADA_ONLY_MESSAGE }, 400, headers);
   return jsonWith(await tntPlan(c.env.DB, auth.householdId, new Date()), 200, headers);
 });
 
@@ -94,6 +97,7 @@ tntSyncRoutes.post('/tnt-sync/results', async (c) => {
   const auth = await syncHousehold(c);
   if ('response' in auth) return auth.response;
   const headers = { ...corsHeaders(c.req.header('Origin')), 'Cache-Control': 'no-store' };
+  if (isUsHousehold(await loadHousehold(c.env.DB, auth.householdId))) return jsonWith({ error: CANADA_ONLY_MESSAGE }, 400, headers);
   const text = await c.req.text();
   if (new TextEncoder().encode(text).length > TNT_BODY_BYTES) return jsonWith({ error: 'The results are too large' }, 413, headers);
   let body: unknown;

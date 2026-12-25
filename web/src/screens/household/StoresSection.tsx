@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   PREFER_SAVING_SHARE,
-  formatPostalCode,
-  normalizePostalCode,
+  canonicalPostalCode,
+  regionOf,
   type Household,
   type StorePreference,
   type StoreSyncMap,
@@ -105,7 +105,11 @@ export function StoresSection({ h, update }: { h: Household; update: Update }) {
           <FlyerRefresh onDone={loadSync} />
         </div>
         <div className="mt-6 border-t border-line pt-4">
-          <SitePrices stores={h.stores.filter(readsSitePrices).length} onDone={loadSync} />
+          {regionOf(h.postalCode) === 'US' ? (
+            <p className="text-sm text-muted">Regular shelf prices are read for Canadian stores only.</p>
+          ) : (
+            <SitePrices stores={h.stores.filter(readsSitePrices).length} onDone={loadSync} />
+          )}
         </div>
       </div>
 
@@ -271,13 +275,16 @@ function MinSavingField({ value, onChange }: { value: number; onChange: (n: numb
   );
 }
 
-/** Postal code for finding flyers. Only a complete code is saved, as "M5T 1R5": uppercase, with the space. */
+/**
+ * Postal or ZIP code for finding flyers. Only a complete code is saved: "M5T 1R5" (uppercase, with the space) or a US
+ * ZIP code such as "90210". The code's region decides which stores are offered and which prices are read.
+ */
 function PostalCodeField({ h, update }: { h: Household; update: Update }) {
-  const [text, setText] = useState(formatPostalCode(h.postalCode ?? '') ?? h.postalCode ?? '');
-  const invalid = text.trim() !== '' && normalizePostalCode(text) === null;
+  const [text, setText] = useState(canonicalPostalCode(h.postalCode ?? '') ?? h.postalCode ?? '');
+  const invalid = text.trim() !== '' && canonicalPostalCode(text) === null;
 
   function onChange(value: string) {
-    const formatted = formatPostalCode(value);
+    const formatted = canonicalPostalCode(value);
     if (formatted) {
       setText(formatted);
       update((prev) => (prev.postalCode === formatted ? prev : { ...prev, postalCode: formatted }));
@@ -295,17 +302,18 @@ function PostalCodeField({ h, update }: { h: Household; update: Update }) {
 
   return (
     <label className="block">
-      <span className={eyebrow}>Postal code</span>
+      <span className={eyebrow}>Postal or ZIP code</span>
       <input
         className={`${fieldCls} mt-2`}
+        placeholder="M5V 2T6 or 90210"
         value={text}
-        maxLength={7}
+        maxLength={10}
         autoComplete="postal-code"
         aria-invalid={invalid}
         onChange={(e) => onChange(e.target.value)}
       />
       <span className="mt-2 block text-xs text-muted">Used to find flyers near you.</span>
-      {invalid && <span className={`mt-1 block text-xs ${ERROR_TEXT}`}>Enter a Canadian postal code, like M5V 2T6.</span>}
+      {invalid && <span className={`mt-1 block text-xs ${ERROR_TEXT}`}>Enter a Canadian postal code or a US ZIP code</span>}
     </label>
   );
 }

@@ -6,6 +6,8 @@ import {
   formOf,
   monthOfWeek,
   seasonStatus,
+  regionOf,
+  seasonsApply,
   type Day,
   type Deal,
   type FeedbackSignals,
@@ -90,7 +92,16 @@ const memoised = (key: string, build: () => string): string => {
  * The system prompt for one kind of week. Prep rules come in only with a prep day; the leftover-chain sentence only when
  * the week has chains to make. Built once per variant, so every attempt of a week sends the same bytes.
  */
-export function plannerSystem(opts: { prep: boolean; leftovers: boolean }): string {
+export function plannerSystem(opts: { prep: boolean; leftovers: boolean; region?: 'CA' | 'US' }): string {
+  if (opts.region === 'US') {
+    // A US household: the place is the US, and ingredient names follow US grocery shelves. Canada keeps its text as it was.
+    return memoised(`base-us:${opts.prep ? 1 : 0}${opts.leftovers ? 1 : 0}`, () =>
+      baseRules(opts)
+        .map((rule) => rule.replace('a budget-conscious household in Ontario, Canada.', 'a budget-conscious household in the United States.'))
+        .concat('Ingredient names: use US grocery names (cilantro, scallions, zucchini).')
+        .join('\n'),
+    );
+  }
   return memoised(`base:${opts.prep ? 1 : 0}${opts.leftovers ? 1 : 0}`, () => baseRules(opts).join('\n'));
 }
 
@@ -398,6 +409,8 @@ export function seasonFlags(id: string, month: number, preferSeasonal: boolean):
 const hasVegetarian = (household: Household) => household.people.some((p) => p.dietTags.some((t) => /vegetarian|vegan/i.test(t)));
 
 function payloadItem(a: AvailableItem, month: number, household: Household): PayloadItem {
+  // Seasons are Ontario's, so a US household gets no season flags at all.
+  const season = regionOf(household.postalCode) === 'US' ? {} : seasonFlags(a.id, month, household.preferSeasonal);
   return {
     id: a.id,
     name: a.name,
@@ -412,7 +425,7 @@ function payloadItem(a: AvailableItem, month: number, household: Household): Pay
     ...(a.shelfLifeDays < SHORT_SHELF_DAYS ? { shelfLifeDays: a.shelfLifeDays } : {}),
     ...(a.eachMeans ? { eachMeans: a.eachMeans } : {}),
     ...(a.form ? { form: a.form } : {}),
-    ...seasonFlags(a.id, month, household.preferSeasonal),
+    ...season,
   };
 }
 
@@ -470,7 +483,7 @@ export function buildPayload(input: PayloadInput): PlannerPayload {
     ...(withAllergies.length > 0 ? { allergies: Object.fromEntries(withAllergies) } : {}),
     ...(request.cravings.length > 0 ? { cravings: request.cravings } : {}),
     month: MONTH_NAMES[month - 1] ?? '',
-    preferSeasonal: household.preferSeasonal,
+    preferSeasonal: seasonsApply(household),
     ...(household.onHandCustom.length > 0 ? { onHandCustom: household.onHandCustom } : {}),
     ...(input.neverBuyWords && input.neverBuyWords.length > 0 ? { neverBuyWords: input.neverBuyWords } : {}),
     ...(equipment.length > 0 ? { equipment } : {}),

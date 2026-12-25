@@ -1,4 +1,5 @@
 import { CATEGORY_ORDER, INGREDIENT_BY_ID, INGREDIENTS, inSeason, type Category } from './catalog';
+import { seasonsApply } from './region';
 import { CUISINES, cuisineKey, cuisineLevel } from './cuisines';
 import { DAY_LONG, DAYS, MONTH_NAMES, SLOTS, isWeeknight, monthOfWeek, type Day, type Slot } from './calendar';
 import type { FixedCost } from './fixed';
@@ -1023,7 +1024,7 @@ function checkVariety(plan: MealPlan, ctx: ValidateContext): ValidationIssue[] {
  * warning, shown to the household, never retried.
  */
 function checkSeason(plan: MealPlan, ctx: ValidateContext): ValidationIssue[] {
-  if (!ctx.household.preferSeasonal) return [];
+  if (!seasonsApply(ctx.household)) return [];
   const month = monthOfWeek(plan.request.weekOf);
   const seen = new Set<string>();
   const out: ValidationIssue[] = [];

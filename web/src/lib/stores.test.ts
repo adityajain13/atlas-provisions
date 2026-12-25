@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STORE_PRESETS, defaultHousehold, type Store } from '@provisions/shared';
+import { STORE_PRESETS, defaultHousehold, presetsForRegion, type Store } from '@provisions/shared';
 import {
   addCustomStore,
   addFlippName,
@@ -38,11 +38,18 @@ describe('presetsNotInList', () => {
 });
 
 describe('groupPresets', () => {
+  // The Canadian presets, as the picker offers them to a household with a Canadian code (or none). The full catalogue now
+  // also holds the US groups, Albertsons and Kroger, which only a US ZIP code is offered.
   it('groups in Loblaw, Metro, Sobeys, Other order and drops empty groups', () => {
-    const groups = groupPresets(STORE_PRESETS.filter((p) => p.group !== 'Metro'));
+    const ca = presetsForRegion('CA');
+    const groups = groupPresets(ca.filter((p) => p.group !== 'Metro'));
     expect(groups.map((g) => g.group)).toEqual(['Loblaw', 'Sobeys', 'Other']);
-    const all = groupPresets(STORE_PRESETS);
+    const all = groupPresets(ca);
     expect(all.map((g) => g.group)).toEqual(['Loblaw', 'Metro', 'Sobeys', 'Other']);
+  });
+
+  it('groups the US presets under Albertsons, Kroger and Other', () => {
+    expect(groupPresets(presetsForRegion('US')).map((g) => g.group)).toEqual(['Albertsons', 'Kroger', 'Other']);
   });
 });
 

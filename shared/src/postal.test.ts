@@ -31,7 +31,18 @@ describe('the household postal code', () => {
     expect(HouseholdSchema.parse({ ...defaultHousehold(), postalCode: 'M5V2T6' }).postalCode).toBe('M5V 2T6');
   });
 
-  it('rejects a code that is not one', () => {
-    expect(withCode('12345').success).toBe(false);
+  it('rejects a code that is neither a Canadian postal code nor a US ZIP code', () => {
+    // Was "12345", which is now a valid ZIP code.
+    expect(withCode('1234').success).toBe(false);
+    expect(withCode('M5V').success).toBe(false);
+    expect(withCode('902').success).toBe(false);
+    const bad = withCode('1234');
+    expect(bad.success ? '' : bad.error.issues[0]?.message).toBe('Enter a Canadian postal code or a US ZIP code');
+  });
+
+  it('accepts a US ZIP code as stored, with or without the +4', () => {
+    expect(withCode('90210').data?.postalCode).toBe('90210');
+    expect(withCode('90210-1234').data?.postalCode).toBe('90210-1234');
+    expect(withCode('90210 1234').data?.postalCode).toBe('90210-1234');
   });
 });

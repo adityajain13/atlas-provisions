@@ -1,6 +1,6 @@
 // When each price source last read each household store: its flyers, its regular shelf prices and its T&T prices. Four
 // grouped queries whatever the number of stores. The state (fresh, stale, none) is worked out by the app from these.
-import { addDaysIso, normalizePostalCode, torontoDate, type Household, type StoreSyncReadings } from '@provisions/shared';
+import { addDaysIso, postalKeyOf, torontoDate, type Household, type StoreSyncReadings } from '@provisions/shared';
 import { SITE_PRICE_DAYS, siteTargets } from './sitePrices';
 import { TNT_STORE_ID, tntLocations } from './tntSync';
 
@@ -16,7 +16,7 @@ export async function storeSyncReadings(
   const since = addDaysIso(today, -SITE_PRICE_DAYS);
 
   // Flyers, per the household's postal code. Flyer rows are keyed by the store's name, as the import writes them.
-  const postal = household.postalCode ? normalizePostalCode(household.postalCode) : null;
+  const postal = postalKeyOf(household.postalCode);
   if (postal) {
     const { results } = await db
       .prepare(

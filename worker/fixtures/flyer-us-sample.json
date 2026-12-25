@@ -1,0 +1,16 @@
+{
+  "flyers": [
+    { "id": 501, "merchant": "VONS", "name": "Vons weekly ad", "valid_from": "2026-10-29", "valid_to": "2099-11-11", "categories": ["Groceries"] },
+    { "id": 502, "merchant": "Target", "name": "Target weekly ad", "valid_from": "2026-10-29", "valid_to": "2099-11-11", "categories": ["Groceries"] }
+  ],
+  "items": {
+    "501": [
+      { "id": 9001, "flyer_item_id": 9101, "merchant_name": "VONS", "name": "Boneless Skinless Chicken Thighs", "current_price": 3.49, "post_price_text": "/lb", "valid_from": "2026-11-12", "valid_to": "2099-11-18" },
+      { "id": 9002, "flyer_item_id": 9102, "merchant_name": "VONS", "name": "Zucchini", "current_price": 1.29, "post_price_text": "/lb", "valid_from": "2026-11-12", "valid_to": "2099-11-18" },
+      { "id": 9003, "flyer_item_id": 9103, "merchant_name": "VONS", "name": "Cilantro Bunch", "current_price": 0.99, "post_price_text": "", "valid_from": "2026-11-12", "valid_to": "2099-11-18" }
+    ],
+    "502": [
+      { "id": 9004, "flyer_item_id": 9104, "merchant_name": "Target", "name": "Good & Gather Tortilla Chips", "current_price": 2.49, "post_price_text": "", "valid_from": "2026-11-12", "valid_to": "2099-11-18" }
+    ]
+  }
+}

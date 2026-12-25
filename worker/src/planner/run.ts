@@ -11,6 +11,8 @@ import {
   prepRefIssues,
   regularCandidates,
   typicalOffers,
+  typicalPriceFactor,
+  regionOf,
   buildList,
   costFixedMeals,
   pinsOf,
@@ -170,7 +172,7 @@ export function weekFrame(input: FrameInput): WeekFrame {
   const { cells, fixed: placements } = expandWeek(household, request);
   // Typical prices are the last estimate for every ingredient, at the household's top-ranked enabled store.
   const topStore = household.stores.find((s) => s.enabled)?.name;
-  const estimates = [...kept(input.estimates ?? []), ...typicalOffers(topStore)];
+  const estimates = [...kept(input.estimates ?? []), ...typicalOffers(topStore, typicalPriceFactor(household.postalCode))];
   // Kept staples: free, never listed. A staple the household may not eat (never-buy, an allergen, a form it does not keep) is left out.
   const allergens = new Set(household.people.flatMap((p) => p.allergies));
   const onHand = household.onHand.filter((id) => {
@@ -546,11 +548,12 @@ const swapStyle = (step: Step) => step.swap || step.mode === 'repair';
  * The system prompt for a step: the variant for this week's prep day and leftover chains (cached), and the swap block
  * for a swap or repair (sent after it, uncached). A new plan with nothing to chain drops the leftover sentence.
  */
-function systemFor(step: Step, prepDay: Day | null): SystemText {
+function systemFor(step: Step, prepDay: Day | null, household: Household): SystemText {
   const prep = prepDay !== null;
   const swap = swapStyle(step);
   const leftovers = !swap && leftoverChainsOf(step.cells) > 0;
-  return { cached: plannerSystem({ prep, leftovers }), ...(swap ? { uncached: swapPrompt(prep) } : {}) };
+  const region = regionOf(household.postalCode) ?? undefined;
+  return { cached: plannerSystem({ prep, leftovers, region }), ...(swap ? { uncached: swapPrompt(prep) } : {}) };
 }
 
 /** One model call for a step, checked against the whole week. A step with nothing to write is checked without a call. */
@@ -559,7 +562,7 @@ async function attemptStep(job: WeekJob, step: Step): Promise<Attempt> {
   if (step.cells.length === 0) return { plan: evaluateWeek(frame, step.kept, [], step.notes) };
 
   const payload = payloadFor(frame, step);
-  const raw = await job.client.submitPlan(systemFor(step, job.prepDay), payload);
+  const raw = await job.client.submitPlan(systemFor(step, job.prepDay, frame.household), payload);
   const { meals: everyNew, issues: shapeIssues } = toPlannedMeals(raw.meals, frame.cells);
 
   let merged: PlannedMeal[] = everyNew;

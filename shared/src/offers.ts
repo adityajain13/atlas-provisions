@@ -147,12 +147,13 @@ export function collectOffers(
 }
 
 /** The typical price of one catalogue ingredient as an offer at `store`, or undefined when it has no typical price. */
-export function typicalOffer(ing: Ingredient, store: string): Offer | undefined {
+export function typicalOffer(ing: Ingredient, store: string, factor = 1): Offer | undefined {
   const t = ing.typicalPrice;
   if (!t) return undefined;
-  // Per kilogram or litre, a 0.1 step; per item, one item; per pack, the pack the price is for.
+  // Per kilogram or litre, a 0.1 step; per item, one item; per pack, the pack the price is for. The factor scales the
+  // catalogue's CAD estimate for a region (see typicalPriceFactor in region.ts).
   const packQty = t.per === 'pack' ? (t.packQty ?? 1) : t.per === 'each' ? 1 : 0.1;
-  const packPrice = t.per === 'pack' ? t.price : t.price * packQty;
+  const packPrice = (t.per === 'pack' ? t.price : t.price * packQty) * factor;
   return {
     ingredientId: ing.id,
     store,
@@ -163,11 +164,11 @@ export function typicalOffer(ing: Ingredient, store: string): Offer | undefined 
   };
 }
 
-/** A typical-price offer for every catalogue ingredient that has one, all at `store`. None when there is no store. */
-export function typicalOffers(store: string | undefined): Offer[] {
+/** A typical-price offer for every catalogue ingredient that has one, all at `store`, scaled by `factor`. None when there is no store. */
+export function typicalOffers(store: string | undefined, factor = 1): Offer[] {
   if (!store) return [];
   return INGREDIENTS.flatMap((ing) => {
-    const o = typicalOffer(ing, store);
+    const o = typicalOffer(ing, store, factor);
     return o ? [o] : [];
   });
 }

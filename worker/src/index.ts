@@ -47,7 +47,7 @@ import {
   estimateOffers,
   SITE_BANNER_IDS,
   isSiteBanner,
-  normalizePostalCode,
+  postalKeyOf,
   siteOffers,
   type Offer,
   isRealIsoDate,
@@ -109,6 +109,7 @@ import { accessRoutes } from './accessRoutes';
 import { feedbackRoutes, planFeedback } from './feedbackRoutes';
 import { tntSyncRoutes } from './tntSyncRoutes';
 import { tntLocations } from './tntSync';
+import { CANADA_ONLY_MESSAGE, isUsHousehold } from './canadaOnly';
 import { capMessage, recordUsage } from './usage';
 import { householdHasAdmin } from './access';
 import { storeSyncReadings } from './storeSync';
@@ -149,9 +150,8 @@ function formatZod(error: ZodError): string {
     .join('; ');
 }
 
-/** The household's postal code as flyer rows and Flipp searches store it: no space. Undefined when there is none. */
-const flyerPostal = (household: Household): string | undefined =>
-  household.postalCode ? (normalizePostalCode(household.postalCode) ?? undefined) : undefined;
+/** The household's area as flyer rows and Flipp searches key it: a postal code without the space, or a US ZIP's 5 digits. Undefined when there is none. */
+const flyerPostal = (household: Household): string | undefined => postalKeyOf(household.postalCode) ?? undefined;
 
 /**
  * The flyer items that price a week starting on `weekOf`, for a postal code. The flyers valid that Sunday come
@@ -664,13 +664,14 @@ app.get(`${API}/flyers/status`, async (c) => {
 
 const SITE_AUTH_MESSAGE = "Loblaw's site needs a PC id sign-in for store search, so store locations aren't available yet.";
 
-// The store locations of a Loblaw-family banner: the ones that match the search text, or the nearest to a postal code.
+// The store locations of a Loblaw-family banner (Canadian households only: a US household gets a 400): the ones that match the search text, or the nearest to a postal code.
 // q is a street, city, name or postal code; near is the household's postal code (used for an empty search, and for
 // distances on a text search). Cached for a week. When the site lists no locations for the banner (or refuses the
 // listing), the answer is 200 with unsupported set, and the picker offers a store number instead. T&T is not a banner here.
 app.get(`${API}/site-stores/:banner/locations`, async (c) => {
   const banner = c.req.param('banner');
   if (!isSiteBanner(banner)) return c.text('Unknown store chain', 400);
+  if (isUsHousehold(await loadHousehold(c.env.DB, c.get('householdId')))) return c.text(CANADA_ONLY_MESSAGE, 400);
   const q = (c.req.query('q') ?? '').slice(0, 60);
   const near = (c.req.query('near') ?? '').slice(0, 12);
   if (q.trim() === '' && near.trim() === '') return c.json({ locations: [] });
@@ -701,6 +702,7 @@ app.get(`${API}/site-stores/:banner/locations`, async (c) => {
 // city or postal code; a postal code or an empty search lists the nearest to that postal code (or, when empty, to the
 // household's). Banners whose list cannot be read are named in unavailable. T&T is not searched (its site blocks lookups).
 app.get(`${API}/site-stores/search`, async (c) => {
+  if (isUsHousehold(await loadHousehold(c.env.DB, c.get('householdId')))) return c.text(CANADA_ONLY_MESSAGE, 400);
   const q = (c.req.query('q') ?? '').slice(0, 60);
   const near = (c.req.query('near') ?? '').slice(0, 12);
   if (q.trim() === '' && near.trim() === '') return c.json({ locations: [], unavailable: [] });
@@ -728,6 +730,7 @@ app.get(`${API}/site-stores/search`, async (c) => {
 app.post(`${API}/site-prices/refresh`, async (c) => {
   const householdId = c.get('householdId');
   const household = await loadHousehold(c.env.DB, householdId);
+  if (isUsHousehold(household)) return c.text(CANADA_ONLY_MESSAGE, 400);
   if (siteTargets(household).length === 0) {
     return c.json({ ok: false, lookups: 0, matched: 0, errors: ['Pick a store location for regular prices first.'], authNeeded: false });
   }

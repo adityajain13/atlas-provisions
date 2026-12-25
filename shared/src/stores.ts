@@ -1,7 +1,7 @@
-// Store presets: the Ontario chains the Household screen offers, and the defaults for a new household.
+// Store presets: the Ontario chains and the US chains the Household screen offers, and the defaults for a new household.
 // Pure data, slugs and the store preference defaults, no imports, so index.ts can use it without a cycle.
 
-export const STORE_GROUPS = ['Loblaw', 'Metro', 'Sobeys', 'Other'] as const;
+export const STORE_GROUPS = ['Loblaw', 'Metro', 'Sobeys', 'Albertsons', 'Kroger', 'Other'] as const;
 export type StoreGroup = (typeof STORE_GROUPS)[number];
 
 export interface StorePreset {
@@ -11,6 +11,8 @@ export interface StorePreset {
   priceMatches: boolean;
   /** Extra merchant names Flipp uses for this store, matched like the name. */
   flippNames?: string[];
+  /** The regions the preset is offered in: 'CA' (the default) and 'US'. Chains in both lists have both. */
+  regions?: ('CA' | 'US')[];
 }
 
 // Price-match policies change and vary by store; these are defaults the user can toggle.
@@ -47,14 +49,50 @@ export const STORE_PRESETS: StorePreset[] = [
   { id: 'longos', name: "Longo's", group: 'Sobeys', priceMatches: false, flippNames: ['Longos'] },
   { id: 'farm-boy', name: 'Farm Boy', group: 'Sobeys', priceMatches: false, flippNames: ['Farm Boy Markets'] },
   // Other
-  { id: 'walmart', name: 'Walmart', group: 'Other', priceMatches: true },
-  { id: 'costco', name: 'Costco', group: 'Other', priceMatches: false },
+  { id: 'walmart', name: 'Walmart', group: 'Other', priceMatches: true, regions: ['CA', 'US'] },
+  { id: 'costco', name: 'Costco', group: 'Other', priceMatches: false, regions: ['CA', 'US'] },
   { id: 'tt-supermarket', name: 'T&T Supermarket', group: 'Other', priceMatches: false, flippNames: ['T&T'] },
   { id: 'giant-tiger', name: 'Giant Tiger', group: 'Other', priceMatches: false },
   { id: 'nations-fresh-foods', name: 'Nations Fresh Foods', group: 'Other', priceMatches: false },
-  { id: 'whole-foods-market', name: 'Whole Foods Market', group: 'Other', priceMatches: false },
+  { id: 'whole-foods-market', name: 'Whole Foods Market', group: 'Other', priceMatches: false, regions: ['CA', 'US'] },
   { id: 'al-premium-food-mart', name: 'Al Premium Food Mart', group: 'Other', priceMatches: false },
+  // US (regions: ['US']). Albertsons and Kroger are grouped by their parent company.
+  { id: 'us-safeway', name: 'Safeway', group: 'Albertsons', priceMatches: false, regions: ['US'] },
+  { id: 'us-vons', name: 'Vons', group: 'Albertsons', priceMatches: false, regions: ['US'] },
+  { id: 'us-albertsons', name: 'Albertsons', group: 'Albertsons', priceMatches: false, regions: ['US'] },
+  { id: 'us-lucky', name: 'Lucky', group: 'Albertsons', priceMatches: false, regions: ['US'] },
+  { id: 'us-kroger', name: 'Kroger', group: 'Kroger', priceMatches: false, regions: ['US'] },
+  { id: 'us-ralphs', name: 'Ralphs', group: 'Kroger', priceMatches: false, regions: ['US'] },
+  { id: 'us-food-4-less', name: 'Food 4 Less', group: 'Kroger', priceMatches: false, regions: ['US'] },
+  { id: 'us-fred-meyer', name: 'Fred Meyer', group: 'Kroger', priceMatches: false, regions: ['US'] },
+  { id: 'us-king-soopers', name: 'King Soopers', group: 'Kroger', priceMatches: false, regions: ['US'] },
+  { id: 'us-harris-teeter', name: 'Harris Teeter', group: 'Kroger', priceMatches: false, regions: ['US'] },
+  { id: 'us-target', name: 'Target', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-smart-and-final', name: 'Smart & Final', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-stater-bros', name: 'Stater Bros. Markets', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-sprouts', name: 'Sprouts Farmers Market', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-save-mart', name: 'Save Mart', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-grocery-outlet', name: 'Grocery Outlet', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-winco', name: 'WinCo Foods', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-99-ranch', name: '99 Ranch Market', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-h-mart', name: 'H Mart', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-trader-joes', name: "Trader Joe's", group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-aldi', name: 'Aldi', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-publix', name: 'Publix', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-heb', name: 'H-E-B', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-food-lion', name: 'Food Lion', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-meijer', name: 'Meijer', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-wegmans', name: 'Wegmans', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-stop-and-shop', name: 'Stop & Shop', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-giant', name: 'Giant', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-shoprite', name: 'ShopRite', group: 'Other', priceMatches: false, regions: ['US'] },
+  { id: 'us-hy-vee', name: 'Hy-Vee', group: 'Other', priceMatches: false, regions: ['US'] },
 ];
+
+/** The presets offered for a region: Canadian ones for 'CA', US ones for 'US'. */
+export function presetsForRegion(region: 'CA' | 'US'): StorePreset[] {
+  return STORE_PRESETS.filter((p) => (p.regions ?? ['CA']).includes(region));
+}
 
 /** The id a typed store name gets: lowercase words joined by dashes. Empty when the name has no letters or digits. */
 export function slugifyName(text: string): string {

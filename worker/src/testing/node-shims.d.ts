@@ -23,6 +23,10 @@ declare module 'node:fs' {
   export function readdirSync(path: string): string[];
 }
 
+declare module 'node:crypto' {
+  export function createHash(algorithm: string): { update(data: string): { digest(encoding: 'hex'): string } };
+}
+
 declare module 'node:module' {
   export function createRequire(path: string | URL): (id: string) => unknown;
 }

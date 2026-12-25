@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { STORE_PRESETS, type Store, type StorePreset } from '@provisions/shared';
+import { presetsForRegion, regionOf, type Store, type StorePreset } from '@provisions/shared';
 import { addBtn, eyebrow, fieldCls, linkBtn } from '../../../components/ui';
 import { takesBranch, groupPresets, presetsNotInList, storeFromPreset } from '../../../lib/stores';
 
@@ -50,7 +50,9 @@ export function StorePicker({
     return () => window.clearTimeout(t);
   }, [added]);
 
-  const notListed = presetsNotInList(stores, STORE_PRESETS);
+  // The chains offered follow the postal or ZIP code: US stores for a ZIP, Canadian ones otherwise (and with no code yet).
+  const region = regionOf(postalCode);
+  const notListed = presetsNotInList(stores, presetsForRegion(region === 'US' ? 'US' : 'CA'));
   const q = query.trim().toLowerCase();
   const groups = groupPresets(q ? notListed.filter((p) => p.name.toLowerCase().includes(q)) : notListed);
 
@@ -88,10 +90,19 @@ export function StorePicker({
           </p>
 
           {/* Mounted only while open, so a search from an earlier visit does not show again. */}
-          {open && <FindBranch stores={stores} change={change} postalCode={postalCode} onAdded={setAdded} />}
+          {region === 'US' ? (
+            <p className="mt-4 text-sm text-muted">
+              Finding a branch by address is for Canadian stores. Add a US store by name below.
+            </p>
+          ) : (
+            open && <FindBranch stores={stores} change={change} postalCode={postalCode} onAdded={setAdded} />
+          )}
 
           <div className="mt-6 border-t border-line pt-4">
             <p className={eyebrow}>Chains</p>
+            {region === null && (
+              <p className="mt-2 text-sm text-muted">Canadian stores are listed. Enter a US ZIP code under Stores to see US stores.</p>
+            )}
             <input
               type="text"
               className={`${fieldCls} mt-3`}

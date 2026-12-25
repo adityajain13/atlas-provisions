@@ -3,6 +3,7 @@
 // Every field is treated as optional, and a failed request is recorded as an issue instead of thrown.
 import {
   collapseIssues,
+  flippLocaleOf,
   isoDatePart,
   matchStoreName,
   parsePrice,
@@ -309,7 +310,7 @@ export async function fetchFlyerList(
   postal: string,
   client: FlippClient,
 ): Promise<{ ok: true; flyers: FlyerInfo[] } | { ok: false; message: string; budget?: true }> {
-  const r = await client.get(`${FLIPP_FLYERS_URL}?locale=en-ca&postal_code=${encodeURIComponent(postal)}`);
+  const r = await client.get(`${FLIPP_FLYERS_URL}?locale=${flippLocaleOf(postal)}&postal_code=${encodeURIComponent(postal)}`);
   if (!r.ok) return r.budget ? { ok: false, message: r.message, budget: true } : { ok: false, message: `flyer list ${r.message}` };
   const list = Array.isArray(r.body)
     ? r.body
@@ -325,9 +326,10 @@ export async function fetchFlyerList(
 export async function fetchFlyerItems(
   flyerId: string,
   client: FlippClient,
+  locale: 'en-ca' | 'en-us' = 'en-ca',
 ): Promise<{ items: FlippRawItem[]; issues: string[]; budget?: true }> {
   const base = `${FLIPP_FLYERS_URL}/${encodeURIComponent(flyerId)}`;
-  const urls = [`${base}/flyer_items?locale=en-ca`, `${base}?locale=en-ca`];
+  const urls = [`${base}/flyer_items?locale=${locale}`, `${base}?locale=${locale}`];
   const issues: string[] = [];
   for (const url of urls) {
     const r = await client.get(url);
@@ -358,7 +360,7 @@ export async function searchFlippTerms(
   const rawByKey = new Map<string, FlippRawItem>();
 
   async function searchTerm(term: string): Promise<void> {
-    const url = `${FLIPP_SEARCH_URL}?locale=en-ca&postal_code=${encodeURIComponent(postal)}&q=${encodeURIComponent(term)}`;
+    const url = `${FLIPP_SEARCH_URL}?locale=${flippLocaleOf(postal)}&postal_code=${encodeURIComponent(postal)}&q=${encodeURIComponent(term)}`;
     const r = await client.get(url);
     if (!r.ok) {
       if (!r.budget) issues.push({ label: term, message: r.message });

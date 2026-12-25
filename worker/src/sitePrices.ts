@@ -26,6 +26,7 @@ import {
   type Store,
 } from '@provisions/shared';
 import { loadHousehold, loadPantry, loadPlan } from './db';
+import { isUsHousehold } from './canadaOnly';
 import { createBudget } from './flipp';
 import { listLocations, searchProducts, type SiteLocation, type SiteProduct, type SiteResult } from './pcexpress';
 
@@ -85,6 +86,8 @@ export interface SiteTarget {
 
 /** The enabled household stores whose regular prices are read: the Loblaw-family stores that have a location picked. */
 export function siteTargets(household: Household): SiteTarget[] {
+  // Loblaw-family shelf prices are Canadian: a US household has none read, so the scheduled batch skips it.
+  if (isUsHousehold(household)) return [];
   return household.stores.flatMap((store) => {
     if (!store.enabled) return [];
     if (!store.siteStore) return [];

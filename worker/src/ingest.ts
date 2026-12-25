@@ -6,8 +6,9 @@ import {
   expandFlyerItem,
   fallbackSearchTerms,
   matchFlyerItem,
+  flippLocaleOf,
   newId,
-  normalizePostalCode,
+  postalKeyOf,
   planWeekOf,
   retentionCutoff,
   torontoDate,
@@ -88,7 +89,7 @@ async function importFlyers(
 
   // Fetched in parallel, merged in flyer order below so the results are the same every run.
   const fetched = await mapPool(selected, CONCURRENCY, async ({ flyer, store }) => {
-    const got = await fetchFlyerItems(flyer.id, client);
+    const got = await fetchFlyerItems(flyer.id, client, flippLocaleOf(postal));
     for (const message of got.issues) issues.push({ label: `${store} flyer`, message });
     return { flyer, store, items: got.items };
   });
@@ -236,7 +237,7 @@ export async function postalTargets(db: D1Database): Promise<PostalTarget[]> {
       continue;
     }
     if (!parsed.success) continue;
-    const postal = parsed.data.postalCode ? normalizePostalCode(parsed.data.postalCode) : null;
+    const postal = postalKeyOf(parsed.data.postalCode);
     const enabled = parsed.data.stores.filter((s) => s.enabled);
     if (!postal || enabled.length === 0) continue;
     const merged = byPostal.get(postal) ?? new Map<string, Set<string>>();

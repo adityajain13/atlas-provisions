@@ -969,6 +969,11 @@ describe('validate: seasonal produce', () => {
   it('does nothing when the household turns the preference off', () => {
     expect(seasonIssues(withProduce('zucchini'), { household: household({ preferSeasonal: false }) })).toEqual([]);
   });
+
+  it('does nothing for a US ZIP code, whose seasons are not Ontario\'s, and still warns for a Canadian code', () => {
+    expect(seasonIssues(withProduce('zucchini'), { household: household({ postalCode: '90210' }) })).toEqual([]);
+    expect(seasonIssues(withProduce('zucchini'), { household: household({ postalCode: 'M5V 2T6' }) })).toHaveLength(1);
+  });
 });
 
 describe('validate: protein balance', () => {

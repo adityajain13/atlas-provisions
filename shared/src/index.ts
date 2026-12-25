@@ -13,7 +13,7 @@ import {
 import { DEFAULT_STORAGE, StorageSchema } from './storage';
 import { FoodFormSchema } from './forms';
 import { CUISINE_LEVELS, DEFAULT_ON_HAND, defaultCuisines } from './cuisines';
-import { formatPostalCode, normalizePostalCode } from './flipp';
+import { canonicalPostalCode } from './region';
 export {
   DAYS,
   SLOTS,
@@ -171,11 +171,12 @@ export const HouseholdSchema = z.object({
   timeCaps: z.record(z.record(z.number().int().min(5).max(180))).default({}),
   // Day to batch-prep for (Sunday to Saturday), or null for none. Stored households without it get Sunday.
   prepDay: z.enum(DAYS).nullable().default('sun'),
-  // Canadian postal code, stored as "M5V 2T6". Flipp flyers are searched near it. Stored codes without the space parse too.
+  // Canadian postal code ("M5V 2T6") or US ZIP code ("90210", or "90210-1234"). Flyers are searched near it. The
+  // region it places the household in (see region.ts) decides the stores, prices and seasons. Stored codes without the space parse too.
   postalCode: z
     .string()
-    .refine((s) => normalizePostalCode(s) !== null, 'Postal code looks like M5V 2T6')
-    .transform((s) => formatPostalCode(s) ?? s)
+    .refine((s) => canonicalPostalCode(s) !== null, 'Enter a Canadian postal code or a US ZIP code')
+    .transform((s) => canonicalPostalCode(s) ?? s)
     .optional(),
   // How close store totals are settled: the cheapest, or the store list's order when they nearly tie.
   // Stored households without it get the default.
@@ -284,6 +285,7 @@ export * from './ratings';
 export * from './prep';
 export * from './receipt';
 export * from './flipp';
+export * from './region';
 export * from './checks';
 export * from './households';
 export * from './itemRules';
