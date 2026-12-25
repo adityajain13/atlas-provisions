@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Tip } from '../components/Tip';
 import { useSearchParams } from 'react-router-dom';
 import {
   CATEGORY_ORDER,
@@ -153,6 +154,7 @@ export default function Pantry() {
         </div>
       </div>
 
+      <Tip id="pantry">Scan a receipt to log prices, or add what you already have so plans use it up.</Tip>
       {error && <p className={`mt-4 text-sm ${ERROR_TEXT}`}>Could not update the pantry: {error}</p>}
       {items === null && !error && <p className="mt-10 text-sm text-muted">Loading&hellip;</p>}
 

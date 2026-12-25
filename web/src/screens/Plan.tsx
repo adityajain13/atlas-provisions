@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
+import { Tip } from '../components/Tip';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   DAYS,
@@ -248,6 +249,7 @@ export default function Plan() {
   return (
     <Page>
       <Header title={planTitle(weekOf, current)} status={<SaveStatus />} />
+      <Tip id="plan">Add a craving or two, then Generate. You can swap any meal afterwards.</Tip>
       <div className="mt-6">
         <WeekSwitcher weekOf={weekOf} current={current} first={range.first} last={range.last} onChange={go} />
       </div>

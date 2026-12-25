@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Tip } from '../components/Tip';
 import { type MealPlan } from '@provisions/shared';
 import { errorMessage, getPlan, relistPlan } from '../api';
 import { Header } from '../components/Header';
@@ -147,6 +148,7 @@ function ListBody({
         title="Shopping list"
         status={<SaveStatus />}
       />
+      <Tip id="list">Tick items as you shop. Your household sees the same list.</Tip>
       {switcher}
       <div className="mt-2 flex items-center justify-between gap-4">
         <p className="text-xs text-muted">Shared with everyone in your household.</p>

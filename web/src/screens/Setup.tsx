@@ -4,6 +4,7 @@ import type { Household } from '@provisions/shared';
 import { Logo } from '../components/Logo';
 import { SaveStatus } from '../components/SaveStatus';
 import { Section } from '../components/Section';
+import { HowItWorks } from '../components/HowItWorks';
 import { RecipeDetailControl, recipeDetailLabel } from '../components/RecipeDetailControl';
 import { linkBtn, primaryBtn, secondaryBtn } from '../components/ui';
 import { useHouseholdDoc, type HouseholdUpdate } from '../lib/useHouseholdDoc';
@@ -351,7 +352,18 @@ function StepBody({
 function Summary({ h, onOpen }: { h: Household; onOpen: (step: number) => void }) {
   const rows = SETUP_STEPS.filter((s) => s.step >= 2 && s.step <= 7);
   return (
-    <ul>
+    <>
+      <Section title="How Provisions works" caption="Five short cards. Skip them if you know the app, and find them again on Household.">
+        <HowItWorks />
+      </Section>
+      <SummaryList h={h} rows={rows} onOpen={onOpen} />
+    </>
+  );
+}
+
+function SummaryList({ h, rows, onOpen }: { h: Household; rows: typeof SETUP_STEPS; onOpen: (step: number) => void }) {
+  return (
+    <ul className="mt-10">
       {rows.map((s) => {
         const done = stepDone(h, s.step);
         return (

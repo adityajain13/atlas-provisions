@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Tip } from '../components/Tip';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   DAY_LONG,
@@ -627,6 +628,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
             </>
           }
         />
+        <Tip id="week">Tap a meal for its recipe and steps. Use Didn't go to plan? when something changes.</Tip>
         <div className="mt-4">{switcher}</div>
         {chooseButton(`mt-4 w-full ${secondaryBtn}`)}
 
@@ -840,6 +842,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
           </div>
         </div>
 
+        <Tip id="week">Tap a meal for its recipe and steps. Use Didn't go to plan? when something changes.</Tip>
         {errors.length > 0 && (
           <div className="mt-6 rounded-lg border border-line px-4 py-3">
             <p className="text-sm text-paper">Plan has unresolved issues</p>

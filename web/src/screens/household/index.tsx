@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { type Household } from '@provisions/shared';
 import { AppearanceControl } from '../../components/Appearance';
+import { HowItWorksDialog } from '../../components/HowItWorks';
 import { SaveStatus } from '../../components/SaveStatus';
 import { Header } from '../../components/Header';
 import { Page } from '../../components/Page';
@@ -154,18 +155,32 @@ function GroupSections({ group, h, update }: { group: GroupKey; h: Household; up
 /** Members, app access and the phone settings, then the Setup guide. The appearance and sign-out rows are phone-only. */
 function HouseholdGroup() {
   const navigate = useNavigate();
+  const [howOpen, setHowOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => navigate('/setup')}
-        className="mt-6 flex min-h-11 w-full items-center justify-between gap-4 rounded-lg border border-edge px-4 text-left text-sm text-paper hover:bg-line/30 lg:col-span-2 lg:mt-0"
-      >
-        <span>Setup guide: walk through everything again</span>
-        <span aria-hidden="true" className="text-herb">
-          &rarr;
-        </span>
-      </button>
+      <div className="mt-6 flex flex-col gap-3 lg:col-span-2 lg:mt-0">
+        <button
+          type="button"
+          onClick={() => navigate('/setup')}
+          className="flex min-h-11 w-full items-center justify-between gap-4 rounded-lg border border-edge px-4 text-left text-sm text-paper hover:bg-line/30"
+        >
+          <span>Setup guide: walk through everything again</span>
+          <span aria-hidden="true" className="text-herb">
+            &rarr;
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setHowOpen(true)}
+          className="flex min-h-11 w-full items-center justify-between gap-4 rounded-lg border border-edge px-4 text-left text-sm text-paper hover:bg-line/30"
+        >
+          <span>How it works</span>
+          <span aria-hidden="true" className="text-herb">
+            &rarr;
+          </span>
+        </button>
+        {howOpen && <HowItWorksDialog onClose={() => setHowOpen(false)} />}
+      </div>
 
       <MembersSection />
       <AccessSection />

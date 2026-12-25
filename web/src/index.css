@@ -180,3 +180,25 @@ dialog.sheet::backdrop {
     animation: none;
   }
 }
+
+/* The walkthrough's card change: a short slide in the direction of travel. Off when the device asks for less motion. */
+@keyframes walkthrough-slide {
+  from {
+    transform: translateX(calc(var(--walkthrough-dir, 1) * 24px));
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.walkthrough-card {
+  animation: walkthrough-slide 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walkthrough-card {
+    animation: none;
+  }
+}
