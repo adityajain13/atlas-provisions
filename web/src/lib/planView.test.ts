@@ -188,3 +188,34 @@ describe('planToWeek: meal statuses', () => {
     expect(tue.leftover?.from).toEqual({ id: 'mon-dinner', label: 'Mon dinner' });
   });
 });
+
+describe('planToWeek: cook once', () => {
+  const eaters = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
+  const at = (day: 'mon' | 'tue' | 'wed', over: Partial<PlannedMeal>): PlannedMeal =>
+    ({ id: `${day}-lunch`, day, slot: 'lunch', name: 'Chili', eaters: eaters(2), ingredients: [], activeMinutes: 5, steps: [], tags: [], ...over }) as PlannedMeal;
+
+  function batchWeek(): ReturnType<typeof weekWith> {
+    const cooked = at('mon', { ingredients: [{ ingredientId: 'yellow-onion', qty: 1, unit: 'each' }], makesLeftoversFor: ['tue-lunch', 'wed-lunch'] });
+    return weekWith([cooked, at('tue', { id: 'tue-lunch', usesLeftoversFrom: 'mon-lunch' }), at('wed', { id: 'wed-lunch', usesLeftoversFrom: 'mon-lunch' })]);
+  }
+
+  it('shows how many portions the cooked meal makes, over every day it covers', () => {
+    const week = batchWeek();
+    const cooked = week.days[1]!.meals[0]!;
+    expect(cooked.portions).toBe(6);
+    expect(cooked.makes?.map((r) => r.label)).toEqual(['Tue lunch', 'Wed lunch']);
+  });
+
+  it('reads each leftover day from the cooked meal', () => {
+    const week = batchWeek();
+    expect(week.days[2]!.meals[0]!.leftover?.from?.label).toBe('Mon lunch');
+    expect(week.days[3]!.meals[0]!.leftover?.from?.label).toBe('Mon lunch');
+  });
+
+  it('gives an ordinary chain no portions line', () => {
+    const dinner = at('mon', { id: 'mon-dinner', slot: 'dinner', makesLeftoversFor: 'tue-lunch' });
+    const week = weekWith([dinner, at('tue', { id: 'tue-lunch', usesLeftoversFrom: 'mon-dinner' })]);
+    expect(week.days[1]!.meals[0]!.portions).toBeUndefined();
+    expect(week.days[1]!.meals[0]!.makes?.map((r) => r.label)).toEqual(['Tue lunch']);
+  });
+});

@@ -13,6 +13,7 @@ import {
   SLOTS,
   cuisineByKey,
   eatersLabel,
+  leftoversFor,
 } from '@provisions/shared';
 import { headlineName } from './headline';
 import { DAY_SHORT } from './labels';
@@ -49,6 +50,8 @@ export type ViewMeal = {
   leftover?: { from: MealRef | null };
   // The meals that eat this meal's leftovers, in week order.
   makes?: MealRef[];
+  // A cook-once meal: the portions it cooks for, the eaters of this day and of the days its leftovers cover.
+  portions?: number;
   // What happened to a planned meal ("Didn't go to plan?"). Absent for a meal with no mark, and for fixed meals.
   status?: MealStatus;
 };
@@ -199,7 +202,7 @@ const refOf = (m: PlannedMeal): MealRef => ({ id: m.id, label: `${DAY_SHORT[m.da
  * The leftover links of a planned meal: what it reuses, and which meals eat its leftovers. A link to a skipped meal is
  * marked skipped, unless this meal has been dealt with since (it has a mark of its own, such as kept or made instead).
  */
-function leftoverLinks(plan: MealPlan, meal: PlannedMeal, statuses: Record<string, MealStatus>): Pick<ViewMeal, 'leftover' | 'makes'> {
+function leftoverLinks(plan: MealPlan, meal: PlannedMeal, statuses: Record<string, MealStatus>): Pick<ViewMeal, 'leftover' | 'makes' | 'portions'> {
   const byId = new Map(plan.meals.map((m) => [m.id, m]));
   const isLeftover = Boolean(meal.usesLeftoversFrom) || meal.tags.some((t) => LEFTOVER_WORD.test(t.trim()));
   const from = meal.usesLeftoversFrom ? byId.get(meal.usesLeftoversFrom) : undefined;
@@ -209,13 +212,19 @@ function leftoverLinks(plan: MealPlan, meal: PlannedMeal, statuses: Record<strin
   };
 
   const eaters = new Set<string>();
-  if (meal.makesLeftoversFor && byId.has(meal.makesLeftoversFor)) eaters.add(meal.makesLeftoversFor);
+  for (const id of leftoversFor(meal)) if (byId.has(id)) eaters.add(id);
   for (const m of plan.meals) if (m.usesLeftoversFrom === meal.id) eaters.add(m.id);
   const makes = plan.meals.filter((m) => eaters.has(m.id)).map(refOf);
+  // A cook-once batch cooks for every eater of the days it covers. A single link is an ordinary leftover, with no portions line.
+  const batch = leftoversFor(meal).length > 1 && makes.length > 1;
+  const portions = batch
+    ? meal.eaters.length + plan.meals.filter((m) => eaters.has(m.id)).reduce((sum, m) => sum + m.eaters.length, 0)
+    : undefined;
 
   return {
     ...(isLeftover ? { leftover: { from: from ? fromRef(from) : null } } : {}),
     ...(makes.length > 0 ? { makes } : {}),
+    ...(portions !== undefined ? { portions } : {}),
   };
 }
 

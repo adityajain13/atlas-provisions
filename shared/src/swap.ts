@@ -2,6 +2,7 @@
 // Pure, so the Worker and the web app agree on what a selection replaces.
 import { z } from 'zod';
 import { GuestsSchema } from './mealStatus';
+import { leftoversFor } from './batch';
 
 export const SWAP_MAX_MEALS = 21;
 export const SWAP_NOTE_MAX = 200;
@@ -28,7 +29,7 @@ export interface SwapResult {
 export interface LeftoverLinked {
   id: string;
   usesLeftoversFrom?: string;
-  makesLeftoversFor?: string;
+  makesLeftoversFor?: string | string[];
 }
 
 /**
@@ -46,7 +47,7 @@ export function swapClosure(meals: readonly LeftoverLinked[], selectedIds: reado
     links.set(b, (links.get(b) ?? new Set<string>()).add(a));
   };
   for (const m of meals) {
-    if (m.makesLeftoversFor) link(m.id, m.makesLeftoversFor);
+    for (const to of leftoversFor(m)) link(m.id, to);
     if (m.usesLeftoversFrom) link(m.id, m.usesLeftoversFrom);
   }
 
@@ -75,9 +76,9 @@ export function leftoverDependents(meals: readonly LeftoverLinked[], mealId: str
     const id = queue.pop()!;
     const meal = byId.get(id);
     if (!meal) continue;
-    const next = [meal.makesLeftoversFor, ...meals.filter((m) => m.usesLeftoversFrom === id).map((m) => m.id)];
+    const next = [...leftoversFor(meal), ...meals.filter((m) => m.usesLeftoversFrom === id).map((m) => m.id)];
     for (const n of next) {
-      if (n === undefined || n === mealId || !byId.has(n) || found.has(n)) continue;
+      if (n === mealId || !byId.has(n) || found.has(n)) continue;
       found.add(n);
       queue.push(n);
     }

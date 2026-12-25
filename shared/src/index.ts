@@ -14,6 +14,7 @@ import { DEFAULT_STORAGE, StorageSchema } from './storage';
 import { FoodFormSchema } from './forms';
 import { CUISINE_LEVELS, DEFAULT_ON_HAND, defaultCuisines } from './cuisines';
 import { canonicalPostalCode } from './region';
+import { BatchMealSchema, uniqueBatchSlots } from './batch';
 export {
   DAYS,
   SLOTS,
@@ -203,6 +204,12 @@ export const HouseholdSchema = z.object({
   // How detailed the recipe steps are: 'short' (a few quick steps) or 'detailed' (temperatures, timings, amounts, doneness cues).
   // Stored households without it get 'short'.
   recipeDetail: z.enum(['short', 'detailed']).default('short'),
+  // Cook once: a slot whose meal is cooked on the first day it is eaten, and eaten as leftovers on the other days. One entry per slot.
+  // Stored households without it cook every meal as today.
+  batchMeals: z
+    .array(BatchMealSchema)
+    .refine(uniqueBatchSlots, 'Each meal slot can be cooked once only')
+    .default([]),
   // False while the first-time setup wizard is unfinished. Missing means done, so existing households never see it.
   setupDone: z.boolean().optional(),
 });
@@ -251,6 +258,7 @@ export function defaultHousehold(): Household {
     onHandCustom: [],
     preferSeasonal: true,
     recipeDetail: 'short',
+    batchMeals: [],
   };
 }
 
@@ -307,3 +315,4 @@ export * from './tntSyncScript';
 export * from './tntBookmarklet';
 export * from './cuisines';
 export * from './stepEdits';
+export * from './batch';

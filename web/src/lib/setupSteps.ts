@@ -48,7 +48,8 @@ export function stepDone(h: Household, step: number): boolean {
       return (
         h.fixedMeals.length > 0 ||
         scheduleChanged(h) ||
-        h.prepDay !== defaults.prepDay
+        h.prepDay !== defaults.prepDay ||
+        h.batchMeals.length > 0
       );
     case 4:
       return h.stores.some((s) => s.enabled);

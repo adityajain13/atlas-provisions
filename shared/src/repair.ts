@@ -7,6 +7,7 @@ import { avoidedDish } from './dishes';
 import { nameHasWord } from './itemRules';
 import type { MealPlan, PlannedMeal, SlotCell, ValidationIssue } from './plan';
 import { swapClosure } from './swap';
+import { batchMealIds, batchLeftoverKeys } from './batch';
 import { repeatedMeals } from './repeats';
 import {
   VEG_TARGET,
@@ -43,6 +44,7 @@ const REPAIRABLE = new Set([
   'repetition',
   'cravings',
   'leftovers',
+  'batch',
 ]);
 
 /** Over budget by more than this share of the budget: the three most expensive meals are rewritten, not two. */
@@ -124,8 +126,14 @@ function attribute(check: string, plan: MealPlan, ctx: ValidateContext): { meals
       // Only the meals past the third use of an ingredient: the first ones keep it. A craving's ingredients do not count.
       for (const later of repeatedMeals(plan.meals, cravingExemptIds(plan.request.cravings)).values()) for (const m of later) meals.push(m.id);
       break;
+    case 'batch':
+      // The whole batch is written again: its cooked meal and every leftover of it.
+      meals.push(...batchMealIds(plan.meals, ctx.cells, ctx.household.batchMeals));
+      break;
     case 'cravings': {
-      const dinners = plan.meals.filter((m) => m.slot === 'dinner');
+      // A cook-once batch's leftover dinners are not counted, as in the validator.
+      const leftoverDays = batchLeftoverKeys(ctx.cells, ctx.household.batchMeals);
+      const dinners = plan.meals.filter((m) => m.slot === 'dinner' && !leftoverDays.has(`${m.day}-${m.slot}`));
       const taken = new Set<string>();
       if (ctx.cravingDinners) {
         // A new plan assigned each ingredient craving to days: the assigned dinners that lack it are written again, and no others.
@@ -173,7 +181,8 @@ function attribute(check: string, plan: MealPlan, ctx: ValidateContext): { meals
       break;
     case 'variety': {
       const rules = ctx.household.varietyRules;
-      const dinners = plan.meals.filter((m) => m.slot === 'dinner');
+      const leftoverDays = batchLeftoverKeys(ctx.cells, ctx.household.batchMeals);
+      const dinners = plan.meals.filter((m) => m.slot === 'dinner' && !leftoverDays.has(`${m.day}-${m.slot}`));
       if (rules.oneVegDinner === true && !plan.meals.some((m) => m.slot !== 'breakfast' && isMeatlessMeal(m))) {
         // One vegetarian meal a week: the dinner that is cheapest to change, one without a craving in it.
         const cravingIds = cravingExemptIds(plan.request.cravings);

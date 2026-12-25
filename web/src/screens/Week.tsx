@@ -722,6 +722,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                 </span>
                 <span className="mt-1 block text-sm text-muted">{m.detail}</span>
                 <GuestLine meal={m} className="mt-1 block text-xs text-muted" />
+                {m.portions !== undefined && <PortionsLine meal={m} className="mt-1 block text-xs text-muted" />}
                 {m.makes && <MakesLine meal={m} className="mt-1 block text-xs text-muted" />}
                 {m.tags.length > 0 && (
                   <span className="mt-3 flex flex-wrap gap-2">
@@ -1119,6 +1120,12 @@ function GuestLine({ meal, className = '' }: { meal: ViewMeal; className?: strin
   return <span className={`${className}`}>{line}</span>;
 }
 
+/** "Cooks 5 portions" for a cook-once meal: the eaters it cooks for over its days. */
+function PortionsLine({ meal, className }: { meal: ViewMeal; className: string }) {
+  if (meal.portions === undefined) return null;
+  return <span className={className}>Cooks {meal.portions} portions</span>;
+}
+
 /** "Makes Tue lunch, Wed lunch" for a meal whose leftovers are eaten later. */
 function MakesLine({ meal, className }: { meal: ViewMeal; className: string }) {
   if (!meal.makes) return null;
@@ -1182,6 +1189,7 @@ function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void;
           {meta}
         </span>
       )}
+      {meal.portions !== undefined && <PortionsLine meal={meal} className="mt-1 block text-xs text-muted" />}
       {meal.makes && <MakesLine meal={meal} className="mt-1 block text-xs text-muted" />}
       {meal.tags.length > 0 && (
         <span className="mt-2 flex flex-wrap gap-1">

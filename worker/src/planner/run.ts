@@ -6,7 +6,12 @@ import {
   INGREDIENT_BY_ID,
   SLOTS,
   assignCravingDinners,
+  batchPlans,
+  batchedSlots,
   blockedFormIds,
+  leftoverLink,
+  leftoversFor,
+  withBatchSafety,
   featuredIdsOf,
   prepRefIssues,
   regularCandidates,
@@ -27,6 +32,7 @@ import {
   usableItems,
   validate,
   type AttemptTiming,
+  type BatchPlan,
   type BuildListOptions,
   type Day,
   type Deal,
@@ -301,8 +307,11 @@ function regularItems(
 }
 
 /** Prices and checks one set of planned meals for the week. Shape issues from toPlannedMeals come in as well. */
-export function evaluateWeek(frame: WeekFrame, meals: PlannedMeal[], shapeIssues: ValidationIssue[], notes: string): MealPlan {
+export function evaluateWeek(frame: WeekFrame, mealsIn: PlannedMeal[], shapeIssues: ValidationIssue[], notes: string): MealPlan {
+  let meals = mealsIn;
   const { household, request, deals, matched, fixedCost, stores, priceMatchStores, pantry } = frame;
+  // Cook-once meals carry their safety steps (freezing, thawing), added once; a week without batches is unchanged.
+  meals = withBatchSafety(meals, frame.cells, household.batchMeals);
   const list = buildList(meals, fixedCost, deals, matched, stores, household.maxStores, priceMatchStores, pantry, frame.listOptions);
   const totalCost = round2(list.reduce((sum, i) => sum + i.total, 0));
   const plan: MealPlan = {
@@ -388,15 +397,15 @@ export function renameFresh(fresh: PlannedMeal[], keptIds: ReadonlySet<string>):
     if (!byRaw.has(m.id)) byRaw.set(m.id, assigned[i]!);
   });
   return fresh.map((m, i) => {
-    const { usesLeftoversFrom, makesLeftoversFor, ...rest } = m;
+    const { usesLeftoversFrom, makesLeftoversFor: _makes, ...rest } = m;
     const id = assigned[i]!;
     const uses = usesLeftoversFrom !== undefined ? byRaw.get(usesLeftoversFrom) : undefined;
-    const makes = makesLeftoversFor !== undefined ? byRaw.get(makesLeftoversFor) : undefined;
+    const makes = leftoverLink(leftoversFor(m).map((raw) => byRaw.get(raw)).filter((x): x is string => x !== undefined && x !== id));
     return {
       ...rest,
       id,
       ...(uses && uses !== id ? { usesLeftoversFrom: uses } : {}),
-      ...(makes && makes !== id ? { makesLeftoversFor: makes } : {}),
+      ...(makes ? { makesLeftoversFor: makes } : {}),
     };
   });
 }
@@ -410,7 +419,7 @@ export function keptPayload(m: PlannedMeal): KeptMealPayload {
     name: m.name,
     ingredients: m.ingredients.map((i) => ({ id: i.ingredientId, qty: i.qty, unit: i.unit })),
     ...(m.usesLeftoversFrom ? { usesLeftoversFrom: m.usesLeftoversFrom } : {}),
-    ...(m.makesLeftoversFor ? { makesLeftoversFor: m.makesLeftoversFor } : {}),
+    ...(leftoversFor(m).length > 0 ? { makesLeftoversFor: m.makesLeftoversFor } : {}),
   };
 }
 
@@ -519,6 +528,7 @@ function payloadFor(frame: WeekFrame, step: Step): PlannerPayload {
     household: frame.household,
     request: frame.request,
     cells: step.cells,
+    batchMeals: stepBatches(frame, step.cells),
     fixed: frame.placements,
     fixedCost: frame.fixedCost,
     available: frame.available,
@@ -549,13 +559,14 @@ const swapStyle = (step: Step) => step.swap || step.mode === 'repair';
  * The system prompt for a step: the variant for this week's prep day and leftover chains (cached), and the swap block
  * for a swap or repair (sent after it, uncached). A new plan with nothing to chain drops the leftover sentence.
  */
-function systemFor(step: Step, prepDay: Day | null, household: Household): SystemText {
+function systemFor(step: Step, prepDay: Day | null, household: Household, batches: BatchPlan[]): SystemText {
   const prep = prepDay !== null;
   const swap = swapStyle(step);
-  const leftovers = !swap && leftoverChainsOf(step.cells) > 0;
+  const leftovers = !swap && leftoverChainsOf(step.cells, batchedSlots(batches)) > 0;
   const region = regionOf(household.postalCode) ?? undefined;
   const detailed = household.recipeDetail === 'detailed';
-  return { cached: plannerSystem({ prep, leftovers, region, detailed }), ...(swap ? { uncached: swapPrompt(prep) } : {}) };
+  const batch = batches.length > 0;
+  return { cached: plannerSystem({ prep, leftovers, region, detailed, batch }), ...(swap ? { uncached: swapPrompt(prep) } : {}) };
 }
 
 /** One model call for a step, checked against the whole week. A step with nothing to write is checked without a call. */
@@ -564,7 +575,7 @@ async function attemptStep(job: WeekJob, step: Step): Promise<Attempt> {
   if (step.cells.length === 0) return { plan: evaluateWeek(frame, step.kept, [], step.notes) };
 
   const payload = payloadFor(frame, step);
-  const raw = await job.client.submitPlan(systemFor(step, job.prepDay, frame.household), payload);
+  const raw = await job.client.submitPlan(systemFor(step, job.prepDay, frame.household, stepBatches(frame, step.cells)), payload);
   const { meals: everyNew, issues: shapeIssues } = toPlannedMeals(
     raw.meals,
     frame.cells,
@@ -594,6 +605,12 @@ async function attemptStep(job: WeekJob, step: Step): Promise<Attempt> {
 }
 
 const cellKey = (c: { day: string; slot: string }) => `${c.day}-${c.slot}`;
+
+/** The cook-once batches a step writes: those whose cooking day is one of the step's cells. Their days come from the whole week. */
+export function stepBatches(frame: WeekFrame, cells: SlotCell[]): BatchPlan[] {
+  const written = new Set(cells.map(cellKey));
+  return batchPlans(frame.cells, frame.household.batchMeals).filter((b) => written.has(`${b.firstDay}-${b.slot}`));
+}
 
 /**
  * The next step after a checked attempt. When every error names meals (or an empty cell), only those meals and the
@@ -741,7 +758,7 @@ export async function runPlanner(input: RunInput): Promise<MealPlan> {
 
   if (cells.length === 0) return { ...evaluateWeek(frame, [], [], ''), timings: { totalMs: 0, attempts: [] } };
 
-  const cravingDinners = assignCravingDinners(frame.request.cravings, cells);
+  const cravingDinners = assignCravingDinners(frame.request.cravings, cells, household.batchMeals);
   const { best, attempts, timings, latestPrep } = await runWeek({
     frame,
     start: { cells, kept: [], replacing: [], keptCost: 0, swap: false, notes: '', cravingDinners },

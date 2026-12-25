@@ -83,7 +83,7 @@ export interface PlannedMeal {
   ingredients: PlannedIngredient[];
   activeMinutes: number;
   usesLeftoversFrom?: string;
-  makesLeftoversFor?: string;
+  makesLeftoversFor?: string | string[]; // one id, or a list for a cook-once batch (see batch.ts: leftoversFor reads both)
   steps: string[];
   tags: string[]; // e.g. 'craving'
   cuisine?: string; // a cuisine key from the household's cuisines, for a dinner that has one
@@ -142,7 +142,8 @@ export interface ValidationIssue {
     | 'season'
     | 'balance'
     | 'cuisine'
-    | 'leftovers';
+    | 'leftovers'
+    | 'batch';
   severity: 'error' | 'warning';
   message: string; // written as an instruction to the planner
 }
@@ -155,7 +156,7 @@ export interface RawMeal {
   ingredients: { id: string; qty: number }[];
   activeMinutes: number;
   usesLeftoversFrom?: string;
-  makesLeftoversFor?: string;
+  makesLeftoversFor?: string | string[];
   steps: string[];
   tags: string[];
   cuisine?: string; // the cuisine the planner labelled the meal with

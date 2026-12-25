@@ -1,5 +1,5 @@
 // Wording and selection for meal swapping. Pure: no DOM, no requests.
-import { SWAP_NOTE_MAX, swapClosure, type Day, type MealPlan, type Slot } from '@provisions/shared';
+import { SWAP_NOTE_MAX, leftoversFor, swapClosure, type Day, type MealPlan, type Slot } from '@provisions/shared';
 import { DAY_SHORT } from './labels';
 
 /** The note chips. Each adds its phrase to the note. */
@@ -53,9 +53,8 @@ export function swapPreview(plan: Pick<MealPlan, 'meals'>, selectedIds: readonly
     }
     const eater = plan.meals.find((x) => inClosure.has(x.id) && x.usesLeftoversFrom === id);
     if (eater) return `makes leftovers for ${labelOf(eater)}`;
-    if (m.makesLeftoversFor && inClosure.has(m.makesLeftoversFor)) {
-      return `makes leftovers for ${labelOf(byId.get(m.makesLeftoversFor)!)}`;
-    }
+    const feeds = leftoversFor(m).filter((id) => inClosure.has(id));
+    if (feeds.length > 0) return `makes leftovers for ${feeds.map((id) => labelOf(byId.get(id)!)).join(', ')}`;
     return undefined;
   };
 

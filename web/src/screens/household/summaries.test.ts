@@ -154,3 +154,20 @@ describe('householdSummary and groupSummaries', () => {
     expect(Object.keys(groupSummaries(h, null))).toEqual(['people', 'shopping', 'food', 'kitchen', 'household']);
   });
 });
+
+describe('peopleSummary with cook once', () => {
+  it('appends the cook-once part to the one line', () => {
+    const h = base({
+      people: [person('a', 'Riley'), person('b', 'Sam')],
+      prepDay: 'sun',
+      fixedMeals: [],
+      batchMeals: [{ slot: 'lunch', days: ['mon', 'tue', 'wed', 'thu', 'fri'] }],
+    });
+    expect(peopleSummary(h)).toBe('2 people · Riley, Sam · prep on Sundays · weekday lunches cooked once');
+  });
+
+  it('leaves the summary as it was when nothing is cooked once', () => {
+    const h = base({ people: [person('a', 'Riley')], prepDay: null, fixedMeals: [], batchMeals: [] });
+    expect(peopleSummary(h)).toBe('1 person · Riley');
+  });
+});

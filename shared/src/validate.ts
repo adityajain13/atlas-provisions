@@ -15,6 +15,7 @@ import { avoidedDish } from './dishes';
 import { allowedForms, FORM_GROUP_LABEL, FORM_LABEL, formGroupOf } from './forms';
 import { nutrientTotals, round2, unitLabel } from './units';
 import { MAX_MEALS_PER_INGREDIENT, repeatedMeals } from './repeats';
+import { batchIssues, batchLeftoverKeys, leftoversFor, type BatchMeal } from './batch';
 
 const MACRO_DAYS = 7;
 const MACRO_FLOOR = 0.85;
@@ -887,8 +888,10 @@ export function cravingQuotas(cravings: string[], dinnerCount: number): Map<stri
  * distinct dinners, spread across the week (not on consecutive days), on weekdays first, and away from a dinner that
  * is followed by a lunch (that lunch may eat its leftovers).
  */
-export function assignCravingDinners(cravings: string[], cells: SlotCell[]): Partial<Record<Day, string>> {
-  const dinnerDays = DAYS.filter((d) => cells.some((c) => c.slot === 'dinner' && c.day === d));
+export function assignCravingDinners(cravings: string[], cells: SlotCell[], batches?: readonly BatchMeal[]): Partial<Record<Day, string>> {
+  // A cook-once batch's leftover dinners are not dinners to assign: the cooked one is.
+  const leftoverDays = batchLeftoverKeys(cells, batches);
+  const dinnerDays = DAYS.filter((d) => cells.some((c) => c.slot === 'dinner' && c.day === d && !leftoverDays.has(`${d}-dinner`)));
   const quotas = cravingQuotas(cravings, dinnerDays.length);
   const lunchDays = new Set(cells.filter((c) => c.slot === 'lunch').map((c) => c.day));
   const followedByLunch = (i: number) => lunchDays.has(DAYS[(i + 1) % DAYS.length]!);
@@ -921,14 +924,28 @@ export function assignCravingDinners(cravings: string[], cells: SlotCell[]): Par
 }
 
 /**
+ * The dinners a week's variety and craving rules count: every dinner except the leftover days of a cook-once batch, which
+ * eat the cooked dinner again and buy nothing new. Without a batch this is every dinner, as before.
+ */
+function dinnersToCount(plan: MealPlan, ctx: ValidateContext): PlannedMeal[] {
+  const leftoverDays = batchLeftoverKeys(ctx.cells, ctx.household.batchMeals);
+  return plan.meals.filter((m) => m.slot === 'dinner' && !leftoverDays.has(`${m.day}-${m.slot}`));
+}
+
+/** A cook-once batch that is not one cooked meal with its leftovers on the other days. See batchIssues. */
+function checkBatches(plan: MealPlan, ctx: ValidateContext): ValidationIssue[] {
+  return batchIssues(plan.meals, ctx.cells, ctx.household.batchMeals);
+}
+
+/**
  * A dish craving ("butter chicken", "ramen") needs a meal whose name matches it (whole-word overlap of 4+ letters, or a
  * substring). A craving with no name match can take a meal tagged 'craving' that no other craving has claimed.
  * An ingredient craving ("chicken") must be a main ingredient in a third of the dinners (see cravingDinnerMinimum): an error.
  */
-function checkCravings(plan: MealPlan): ValidationIssue[] {
+function checkCravings(plan: MealPlan, ctx: ValidateContext): ValidationIssue[] {
   const claimed = new Set<string>();
   const unmatched: string[] = [];
-  const dinners = plan.meals.filter((m) => m.slot === 'dinner');
+  const dinners = dinnersToCount(plan, ctx);
   const quotas = cravingQuotas(plan.request.cravings, dinners.length);
   const out: ValidationIssue[] = [];
   for (const craving of plan.request.cravings) {
@@ -968,7 +985,7 @@ function checkCravings(plan: MealPlan): ValidationIssue[] {
 function checkVariety(plan: MealPlan, ctx: ValidateContext): ValidationIssue[] {
   const rules = ctx.household.varietyRules;
   const out: ValidationIssue[] = [];
-  const dinners = plan.meals.filter((m) => m.slot === 'dinner');
+  const dinners = dinnersToCount(plan, ctx);
 
   if (rules.noRepeatProteinConsecutive) {
     for (const { prev, cur, protein } of consecutiveProteinRepeats(dinners)) {
@@ -1196,7 +1213,8 @@ function checkCuisine(plan: MealPlan, ctx: ValidateContext): ValidationIssue[] {
     });
   }
   const dinners = new Map<string, number>();
-  for (const m of plan.meals) if (m.slot === 'dinner' && m.cuisine) dinners.set(m.cuisine, (dinners.get(m.cuisine) ?? 0) + 1);
+  const leftoverDays = batchLeftoverKeys(ctx.cells, ctx.household.batchMeals);
+  for (const m of plan.meals) if (m.slot === 'dinner' && m.cuisine && !leftoverDays.has(`${m.day}-${m.slot}`)) dinners.set(m.cuisine, (dinners.get(m.cuisine) ?? 0) + 1);
   for (const [key, n] of dinners) {
     if (n <= MAX_DINNERS_PER_CUISINE) continue;
     out.push({
@@ -1219,12 +1237,12 @@ export function leftoverBreaks(plan: MealPlan): { meal: PlannedMeal; message: st
   for (const m of plan.meals) {
     if (m.usesLeftoversFrom !== undefined) {
       const from = byId.get(m.usesLeftoversFrom);
-      if (!from || order(from) >= order(m) || from.makesLeftoversFor !== m.id) {
+      if (!from || order(from) >= order(m) || !leftoversFor(from).includes(m.id)) {
         out.push({ meal: m, message: `"${m.name}" eats leftovers from a meal that does not make them for it, or is not earlier. Link it to an earlier meal that makes leftovers for it, or drop the link.` });
       }
     }
-    if (m.makesLeftoversFor !== undefined) {
-      const to = byId.get(m.makesLeftoversFor);
+    for (const toId of leftoversFor(m)) {
+      const to = byId.get(toId);
       if (!to || order(to) <= order(m) || to.usesLeftoversFrom !== m.id) {
         out.push({ meal: m, message: `"${m.name}" makes leftovers for a meal that does not eat them from it, or is not later. Link it to a later meal that eats them, or drop the link.` });
       }
@@ -1251,7 +1269,7 @@ export function validate(plan: MealPlan, ctx: ValidateContext): ValidationIssue[
     ...checkMacros(plan, ctx),
     ...checkWaste(plan, ctx),
     ...checkBusy(plan, ctx),
-    ...checkCravings(plan),
+    ...checkCravings(plan, ctx),
     ...checkVariety(plan, ctx),
     ...checkUnpriced(plan),
     ...checkStoreCap(plan, ctx),
@@ -1262,5 +1280,6 @@ export function validate(plan: MealPlan, ctx: ValidateContext): ValidationIssue[
     ...checkCuisine(plan, ctx),
     ...checkSeason(plan, ctx),
     ...checkBalance(plan, ctx),
+    ...checkBatches(plan, ctx),
   ];
 }

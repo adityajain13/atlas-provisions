@@ -289,7 +289,8 @@ export function anthropicClient(
       // The tool has a `prep` property only for a household with a prep day. The payload is sent split: shared, then varying.
       const planned = payload as Partial<PlannerPayload> | null;
       const detailed = planned?.recipeDetail === 'detailed';
-      const tool = submitPlanTool(planned?.prepDay !== undefined, detailed);
+      const batch = Array.isArray(planned?.batchMeals) && planned.batchMeals.length > 0;
+      const tool = submitPlanTool(planned?.prepDay !== undefined, detailed, batch);
       const maxTokens = detailed ? DETAILED_PLAN_MAX_TOKENS : PLAN_MAX_TOKENS;
       const input = (await callTool(apiKey, model, system, splitPayload(payload as PlannerPayload), tool, fetchImpl, maxTokens)) as
         | Partial<RawPlan>

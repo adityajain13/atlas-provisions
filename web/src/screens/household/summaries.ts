@@ -1,6 +1,7 @@
 // The one-line summary under each group's title on the Household index. Pure: no DOM, no requests.
 import { CUISINES, DAY_LONG, cuisineLevel, type Household, type MembersView } from '@provisions/shared';
 import { GROUP_KEYS, type GroupKey } from './groups';
+import { cookOnceSummaryParts } from '../../lib/cookOnce';
 
 export type GroupSummaries = Record<GroupKey, string>;
 
@@ -33,6 +34,7 @@ export function peopleSummary(h: Household): string {
   if (h.prepDay) parts.push(`prep on ${DAY_LONG[h.prepDay]}s`);
   const active = h.fixedMeals.filter((m) => m.active).length;
   if (active >= FIXED_MEALS_SHOWN_FROM) parts.push(`${active} fixed meals`);
+  parts.push(...cookOnceSummaryParts(h));
   return parts.join(SEPARATOR);
 }
 

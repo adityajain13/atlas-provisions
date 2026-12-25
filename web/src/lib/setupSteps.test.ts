@@ -84,3 +84,10 @@ describe('clampStep', () => {
     expect(clampStep(undefined)).toBe(1);
   });
 });
+
+describe('stepDone with cook once', () => {
+  it('counts a meal cooked once as the meals and schedule step being set', () => {
+    const h = fresh({ batchMeals: [{ slot: 'lunch', days: ['mon', 'tue'] }] });
+    expect(stepDone(h, 3)).toBe(true);
+  });
+});

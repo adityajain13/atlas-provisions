@@ -23,6 +23,7 @@ import { PeopleSection } from './PeopleSection';
 import { PhoneAppSection } from './PhoneAppSection';
 import { RecipeStepsSection } from './RecipeStepsSection';
 import { PrepSection, ScheduleSection } from './ScheduleSection';
+import { CookOnceSection } from './CookOnceSection';
 import { SpiceRackSection } from './SpiceRackSection';
 import { StoresSection } from './StoresSection';
 import { VarietySection } from './VarietySection';
@@ -115,6 +116,7 @@ function GroupSections({ group, h, update }: { group: GroupKey; h: Household; up
           <ScheduleSection h={h} update={update} />
           <FixedMealsSection h={h} update={update} />
           <PrepSection h={h} update={update} />
+          <CookOnceSection h={h} update={update} />
         </>
       );
     case 'shopping':

@@ -3,6 +3,7 @@ export { PeopleSection } from './household/PeopleSection';
 export { AllergyFields } from './household/PeopleSection';
 export { ScheduleSection } from './household/ScheduleSection';
 export { PrepSection } from './household/ScheduleSection';
+export { CookOnceSection } from './household/CookOnceSection';
 export { FixedMealsSection } from './household/FixedMealsSection';
 export { AllergiesSection } from './household/EquipmentSection';
 export { EquipmentSection } from './household/EquipmentSection';

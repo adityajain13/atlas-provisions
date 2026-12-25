@@ -21,6 +21,9 @@ import {
   type SlotCell,
   type Storage,
   type ValidationIssue,
+  type BatchPlan,
+  type Slot,
+  batchedSlots,
   cuisineMixOf,
 } from '@provisions/shared';
 import { PREP_RULES, PREP_STEP_PROPERTIES } from './prep';
@@ -31,12 +34,18 @@ const LEFTOVER_CHAIN_CAP = 2;
 const SHORT_SHELF_DAYS = 7;
 /** Most steps a meal may have in a detailed household's plan. A short household keeps 4 (see the rules). */
 export const DETAILED_STEP_LIMIT = 10;
+/**
+ * The rule a week with cook-once batches adds (only when the payload has batchMeals). Its variant is cached like the others.
+ * Leftovers are whole meals in the plan, so the rule says how to write them and that they cost nothing new.
+ */
+const BATCH_RULE =
+  'batchMeals: for each, plan ONE meal on `firstDay` at that `slot` that keeps well for days (stews, curries, chili, grain bowls, pasta bakes; nothing that goes soggy or must be eaten fresh), with ingredients for all `portions`, steps for the full batch, and makesLeftoversFor listing the meal ids on the other `days`. Every other day of that batch is a leftover meal (usesLeftoversFrom the cooked meal, same name, empty ingredients and steps). These leftovers don\'t count against variety.';
 /** The rule a detailed household's week adds. Its variant is cached like the prep and swap variants. */
 const DETAILED_STEPS_RULE =
   "Steps are detailed: 5–10 steps per cooked meal; each step gives the heat level or oven temperature (°F and °C), timings, the amount of each ingredient used in that step, and a doneness cue (e.g. 'until golden and the onions are soft, about 8 minutes'). Mention resting, seasoning to taste and how to hold leftovers where it matters.";
 
-/** The rules every week is planned by. `prep` and `leftovers` add their rules when the week has them; `detailed` swaps in the longer steps. */
-function baseRules(opts: { prep: boolean; leftovers: boolean; detailed?: boolean }): string[] {
+/** The rules every week is planned by. `prep` and `leftovers` add their rules when the week has them; `detailed` swaps in the longer steps; `batch` adds the cook-once rule. */
+function baseRules(opts: { prep: boolean; leftovers: boolean; detailed?: boolean; batch?: boolean }): string[] {
   const rules = [
     'You plan a week of home-cooked meals for a budget-conscious household in Ontario, Canada.',
     'Fill ONLY the meals in `slots`; each lists who eats it. Scale quantities to that headcount. Do not plan `fixedMeals`.',
@@ -48,6 +57,7 @@ function baseRules(opts: { prep: boolean; leftovers: boolean; detailed?: boolean
     ...(opts.leftovers
       ? [`Chain leftovers: make \`leftoverChains\` dinners produce a later lunch (set makesLeftoversFor / usesLeftoversFrom with meal ids).`]
       : []),
+    ...(opts.batch ? [BATCH_RULE] : []),
     "A leftover meal's ingredients and steps lists are empty and activeMinutes 5.",
     "Cravings: a dish craving (e.g. 'butter chicken', 'ramen') is a meal name: plan at least one such dinner and tag it 'craving'. An ingredient craving (e.g. 'chicken', 'tofu') is a main ingredient in at least a third of the dinners (at least 2, rounded up; fewer when several ingredient cravings share the week), listed in those meals' ingredients.",
     'cravingDinners assigns dinners to ingredient cravings: make that craving a main ingredient of that day\'s dinner (other dinners may also use it).',
@@ -103,8 +113,8 @@ const memoised = (key: string, build: () => string): string => {
  * The system prompt for one kind of week. Prep rules come in only with a prep day; the leftover-chain sentence only when
  * the week has chains to make. Built once per variant, so every attempt of a week sends the same bytes.
  */
-export function plannerSystem(opts: { prep: boolean; leftovers: boolean; region?: 'CA' | 'US'; detailed?: boolean }): string {
-  const key = `${opts.prep ? 1 : 0}${opts.leftovers ? 1 : 0}${opts.detailed ? 'd' : ''}`;
+export function plannerSystem(opts: { prep: boolean; leftovers: boolean; region?: 'CA' | 'US'; detailed?: boolean; batch?: boolean }): string {
+  const key = `${opts.prep ? 1 : 0}${opts.leftovers ? 1 : 0}${opts.detailed ? 'd' : ''}${opts.batch ? 'b' : ''}`;
   if (opts.region === 'US') {
     // A US household: the place is the US, and ingredient names follow US grocery shelves. Canada keeps its text as it was.
     return memoised(`base-us:${key}`, () =>
@@ -126,10 +136,13 @@ export function swapPrompt(prep: boolean): string {
 export const SYSTEM_PROMPT = plannerSystem({ prep: true, leftovers: true });
 export const SWAP_PROMPT = swapPrompt(true);
 
-/** Days of leftover chains a week can make: lunches whose previous-day dinner is a cell of the week, capped. */
-export function leftoverChainsOf(cells: SlotCell[]): number {
-  const dinnerDays = new Set(cells.filter((c) => c.slot === 'dinner').map((c) => DAYS.indexOf(c.day)));
-  const lunches = cells.filter((c) => c.slot === 'lunch' && dinnerDays.has(DAYS.indexOf(c.day) - 1)).length;
+/**
+ * Days of leftover chains a week can make: lunches whose previous-day dinner is a cell of the week, capped. A slot that is
+ * cooked once (`batched`) makes no chains: its leftovers come from its batch.
+ */
+export function leftoverChainsOf(cells: SlotCell[], batched: ReadonlySet<Slot> = new Set()): number {
+  const dinnerDays = new Set(cells.filter((c) => c.slot === 'dinner' && !batched.has('dinner')).map((c) => DAYS.indexOf(c.day)));
+  const lunches = cells.filter((c) => c.slot === 'lunch' && !batched.has('lunch') && dinnerDays.has(DAYS.indexOf(c.day) - 1)).length;
   return Math.min(LEFTOVER_CHAIN_CAP, lunches);
 }
 
@@ -206,6 +219,24 @@ export interface SubmitPlanTool {
 
 let noPrepTool: SubmitPlanTool | undefined;
 const detailedTools = new Map<boolean, SubmitPlanTool>();
+const batchTools = new Map<string, SubmitPlanTool>();
+
+/** The same tool with makesLeftoversFor as a list too: a cook-once meal feeds several meals. Only a week with batches gets it. */
+function withBatchLinks(tool: SubmitPlanTool): SubmitPlanTool {
+  const schema = tool.input_schema as typeof SUBMIT_PLAN_SCHEMA.input_schema;
+  const meal = schema.properties.meals.items;
+  const links = {
+    anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+    description: 'Meal id that will eat the leftovers, or a list of ids for a cook-once batch',
+  };
+  return {
+    ...tool,
+    input_schema: {
+      ...schema,
+      properties: { ...schema.properties, meals: { ...schema.properties.meals, items: { ...meal, properties: { ...meal.properties, makesLeftoversFor: links } } } },
+    },
+  };
+}
 
 /** The same tool with a detailed household's step limit and description: the steps are longer than 90 characters. */
 function withDetailedSteps(tool: SubmitPlanTool): SubmitPlanTool {
@@ -230,7 +261,16 @@ function withDetailedSteps(tool: SubmitPlanTool): SubmitPlanTool {
  * The submit_plan tool for a week. Without a prep day the `prep` property is left out of the schema: a clone, built once,
  * so the shared tool object is never changed. A detailed household gets a clone with more steps per meal.
  */
-export function submitPlanTool(prep: boolean, detailed = false): SubmitPlanTool {
+export function submitPlanTool(prep: boolean, detailed = false, batch = false): SubmitPlanTool {
+  if (batch) {
+    const key = `${prep ? 1 : 0}${detailed ? 'd' : ''}`;
+    let tool = batchTools.get(key);
+    if (!tool) {
+      tool = withBatchLinks(submitPlanTool(prep, detailed));
+      batchTools.set(key, tool);
+    }
+    return tool;
+  }
   if (detailed) {
     let tool = detailedTools.get(prep);
     if (!tool) {
@@ -359,7 +399,7 @@ export interface KeptMealPayload {
   name: string;
   ingredients: { id: string; qty: number; unit: string }[];
   usesLeftoversFrom?: string;
-  makesLeftoversFor?: string;
+  makesLeftoversFor?: string | string[];
 }
 
 export interface PayloadInput {
@@ -383,6 +423,7 @@ export interface PayloadInput {
   feedback?: FeedbackSignals; // skipped and replaced ingredients, from past meals
   guests?: Record<string, { allergies: string[] }>; // guests who joined swapped meals: their ids are eaters, and their allergies go in `allergies`
   cravingDinners?: Partial<Record<Day, string>>; // a new plan's assignment of ingredient cravings to dinners, for the days being written
+  batchMeals?: BatchPlan[]; // the cook-once batches in the cells being written, with at least two eating days each
 }
 
 /** One available item as the planner sees it: the fields it needs, and only the ones that carry something. */
@@ -435,6 +476,7 @@ export interface PlannerPayload {
   replacing?: string[];
   swapNote?: string;
   feedback?: ValidationIssue[]; // the previous attempt's errors, present on a retry or repair only
+  batchMeals?: BatchPlan[]; // cook-once batches: one cooked meal per slot, with its leftovers on the other days; only when there are some
 }
 
 /** Season flags for one produce item: outOfSeason when the month is not in its season, imported when it is imported. */
@@ -495,7 +537,7 @@ export function buildPayload(input: PayloadInput): PlannerPayload {
   const feedback = input.feedback ?? { oftenSkipped: [], preferredSwaps: [] };
   const hasFeedback = feedback.oftenSkipped.length > 0 || feedback.preferredSwaps.length > 0;
   // Leftover chains are for a new plan only: a swap or repair keeps its meals as they are.
-  const chains = input.keptMeals === undefined ? leftoverChainsOf(input.cells) : 0;
+  const chains = input.keptMeals === undefined ? leftoverChainsOf(input.cells, batchedSlots(input.batchMeals ?? [])) : 0;
 
   const payload: PlannerPayload = {
     weekOf: request.weekOf,
@@ -539,6 +581,7 @@ export function buildPayload(input: PayloadInput): PlannerPayload {
     ...(hasFeedback ? { ingredientFeedback: feedback } : {}),
     ...(household.prepDay ? { prepDay: household.prepDay } : {}),
     ...(household.recipeDetail === 'detailed' ? { recipeDetail: 'detailed' as const } : {}),
+    ...(input.batchMeals && input.batchMeals.length > 0 ? { batchMeals: input.batchMeals } : {}),
     ...(input.cravingDinners && Object.keys(input.cravingDinners).length > 0 ? { cravingDinners: input.cravingDinners } : {}),
     ...(input.keptMeals
       ? {

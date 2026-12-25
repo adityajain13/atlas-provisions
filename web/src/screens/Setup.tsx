@@ -22,6 +22,7 @@ import {
   ItemRulesSection,
   PeopleSection,
   PrepSection,
+  CookOnceSection,
   ScheduleSection,
   SpiceRackSection,
   StorageSection,
@@ -295,6 +296,7 @@ function StepBody({
             <FixedMealsSection h={h} update={update} />
           </div>
           <PrepSection h={h} update={update} />
+          <CookOnceSection h={h} update={update} />
         </>
       );
 
