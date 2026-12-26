@@ -219,3 +219,27 @@ describe('planToWeek: cook once', () => {
     expect(week.days[1]!.meals[0]!.makes?.map((r) => r.label)).toEqual(['Tue lunch']);
   });
 });
+
+describe('planToWeek fixed meals', () => {
+  const fixedPlan = {
+    weekOf: '2026-11-01',
+    request: { weekOf: '2026-11-01', budget: 150, cravings: [] },
+    stores: [],
+    list: [],
+    meals: [],
+    fixedMeals: [{ id: 'oats@mon-breakfast', name: 'Oats', day: 'mon', slot: 'breakfast', eaters: ['ann'] }],
+    totalCost: 0,
+  } as unknown as MealPlan;
+
+  it('gives a fixed card its placement id, so it can be marked and swapped', () => {
+    const mon = planToWeek(fixedPlan, new Map([['ann', 'Ann']])).days.find((d) => d.key === 'mon')!;
+    expect(mon.meals[0]).toMatchObject({ id: 'oats@mon-breakfast', fixed: true, name: 'Oats' });
+    expect(mon.meals[0]!.status).toBeUndefined();
+  });
+
+  it('attaches the mark on the placement', () => {
+    const statuses = { 'oats@mon-breakfast': { status: 'skipped' as const, reason: 'ate-out' as const } };
+    const mon = planToWeek(fixedPlan, new Map(), statuses).days.find((d) => d.key === 'mon')!;
+    expect(mon.meals[0]!.status).toEqual({ status: 'skipped', reason: 'ate-out' });
+  });
+});

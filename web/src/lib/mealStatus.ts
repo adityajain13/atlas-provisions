@@ -98,7 +98,7 @@ export interface PantryChoice {
 }
 
 /** The checklist for a skipped or made-instead meal: each ingredient it planned, all ticked. */
-export function pantryChoices(meal: Pick<PlannedMeal, 'ingredients'>): PantryChoice[] {
+export function pantryChoices<T extends { ingredientId: string; qty: number }>(meal: { ingredients: readonly T[] }): PantryChoice[] {
   return meal.ingredients.map((ing) => ({
     ingredientId: ing.ingredientId,
     name: INGREDIENT_BY_ID[ing.ingredientId]?.name ?? ing.ingredientId,

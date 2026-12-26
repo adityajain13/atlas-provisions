@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costFixedMeals } from './fixed';
+import { costFixedMeals, fixedPlacementNeeds } from './fixed';
 import { defaultHousehold, type Household, type FixedMeal } from './index';
 import type { FixedPlacement } from './grid';
 import type { Deal } from './scoring';
@@ -159,5 +159,23 @@ describe('costFixedMeals with packs of pieces', () => {
     expect(r.needs[0]).toMatchObject({ ingredientId: 'eggs-large', qty: expect.closeTo(8 / 12, 9) });
     expect(r.listItems[0]).toMatchObject({ ingredientId: 'eggs-large', packs: 1 });
     expect(r.cost).toBe(4);
+  });
+});
+
+describe('fixedPlacementNeeds', () => {
+  it('gives each catalogue ingredient in base units for everyone eating the placement, and leaves out what is not catalogued', () => {
+    const meal = {
+      ingredients: [
+        { name: 'Sour cream', qty: 0.1, unit: 'kg' as const },
+        { name: 'Dragonfruit crumble', qty: 50, unit: 'g' as const },
+      ],
+    };
+    const needs = fixedPlacementNeeds(meal, 2);
+    expect(needs.map((n) => n.ingredientId)).toEqual(['sour-cream']);
+    expect(needs[0]!.qty).toBeCloseTo(0.2, 6);
+  });
+
+  it('is empty for a placement with no eaters', () => {
+    expect(fixedPlacementNeeds({ ingredients: [{ name: 'Sour cream', qty: 0.1, unit: 'kg' as const }] }, 0)).toEqual([{ ingredientId: 'sour-cream', qty: 0 }]);
   });
 });

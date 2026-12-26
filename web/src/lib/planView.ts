@@ -37,7 +37,7 @@ export type Rateable = {
 export type MealRef = { id: string; label: string; skipped?: boolean };
 
 export type ViewMeal = {
-  id?: string; // planned meals only
+  id?: string; // a planned meal, or a fixed meal's placement id ("<fixed meal>@<day>-<slot>")
   slot: Slot;
   who: string;
   name: string;
@@ -52,7 +52,7 @@ export type ViewMeal = {
   makes?: MealRef[];
   // A cook-once meal: the portions it cooks for, the eaters of this day and of the days its leftovers cover.
   portions?: number;
-  // What happened to a planned meal ("Didn't go to plan?"). Absent for a meal with no mark, and for fixed meals.
+  // What happened to a meal ("Didn't go to plan?"), planned or fixed. Absent for a meal with no mark.
   status?: MealStatus;
 };
 
@@ -254,6 +254,7 @@ export function planToWeek(plan: MealPlan, people: Map<string, string>, statuses
       .map((f) => ({
         slot: f.slot,
         meal: {
+          id: f.id,
           slot: f.slot,
           who: eatersLabel(f.eaters, people),
           name: f.name,
@@ -261,6 +262,7 @@ export function planToWeek(plan: MealPlan, people: Map<string, string>, statuses
           cost: null,
           fixed: true,
           tags: [],
+          ...(statuses[f.id] ? { status: statuses[f.id] } : {}),
         },
       }));
     const meals = [...fixed, ...planned]

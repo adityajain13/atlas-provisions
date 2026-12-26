@@ -368,3 +368,89 @@ describe('POST /plan/:weekOf/swap with x-ndjson', () => {
     expect(done.plan.meals).toHaveLength(21);
   });
 });
+
+describe('POST /plan/:weekOf/swap with a fixed meal', () => {
+  // Oats for Ann at breakfast every day. Ben eats breakfast as usual, so each breakfast cell has a placement and a meal.
+  const oatsHousehold = () =>
+    household({
+      fixedMeals: [{ id: 'oats', name: 'Oats', personIds: ['ann'], days: [...DAYS], slot: 'breakfast', ingredients: [], active: true }],
+    });
+  const oatsPlan = (doc: Household) =>
+    storedPlan(doc, { fixedMeals: expandWeek(doc, REQUEST).fixed.map((p) => ({ id: p.id, name: 'Oats', day: p.day, slot: p.slot, eaters: [...p.eaters] })) });
+  const MON_OATS = 'oats@mon-breakfast';
+
+  it('adds a skipFixed override for the cell, plans a meal there for its eaters, and drops only that placement', async () => {
+    const doc = oatsHousehold();
+    const { env, cookie } = await withPlan({}, doc, oatsPlan(doc));
+    const fetchMock = stubClaude();
+
+    const res = await post(`${H}/plan/${WEEK}/swap`, { mealIds: [MON_OATS] }, cookie, env);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as MealPlan & { swapped: string[]; added: string[] };
+    expect(body.request.overrides).toContainEqual({ day: 'mon', slot: 'breakfast', skipFixed: true });
+    expect(body.fixedMeals.map((f) => f.id)).not.toContain(MON_OATS);
+    expect(body.fixedMeals.map((f) => f.id)).toContain('oats@tue-breakfast');
+    const cell = body.meals.find((m) => m.id === 'mon-breakfast')!;
+    expect([...cell.eaters].sort()).toEqual(['ann', 'ben']);
+    expect(body.swapped).toEqual(['mon-breakfast', MON_OATS]);
+    expect(body.added).toEqual(['mon-breakfast']);
+    const sent = sentPayload(fetchMock.mock.calls[0]![1] as RequestInit);
+    expect(sent.slots.map((s) => s.id)).toEqual(['mon-breakfast']);
+    expect((sent as unknown as { replacing: string[] }).replacing).toContain('Oats');
+  });
+
+  it('a mixed swap replaces the chosen fixed placement and the chosen meal together', async () => {
+    const doc = oatsHousehold();
+    const { env, cookie } = await withPlan({}, doc, oatsPlan(doc));
+    const fetchMock = stubClaude();
+
+    const res = await post(`${H}/plan/${WEEK}/swap`, { mealIds: [MON_OATS, 'mon-dinner'] }, cookie, env);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { swapped: string[]; added: string[] };
+    expect(body.swapped).toEqual(['mon-breakfast', 'mon-dinner', 'tue-lunch', MON_OATS]);
+    const sent = sentPayload(fetchMock.mock.calls[0]![1] as RequestInit);
+    expect(sent.slots.map((s) => s.id).sort()).toEqual(['mon-breakfast', 'mon-dinner', 'tue-lunch']);
+  });
+
+  it('undo puts the fixed meal back and takes the override out', async () => {
+    const doc = oatsHousehold();
+    const { env, cookie } = await withPlan({}, doc, oatsPlan(doc));
+    stubClaude();
+    await post(`${H}/plan/${WEEK}/swap`, { mealIds: [MON_OATS] }, cookie, env);
+
+    const undo = await post(`${H}/plan/${WEEK}/undo`, {}, cookie, env);
+
+    expect(undo.status).toBe(200);
+    const back = (await undo.json()) as MealPlan;
+    expect(back.fixedMeals.map((f) => f.id)).toContain(MON_OATS);
+    expect(back.request.overrides.some((o) => o.skipFixed)).toBe(false);
+  });
+
+  it('clears the mark on the fixed placement it replaces, and keeps the marks of the other fixed meals', async () => {
+    const doc = oatsHousehold();
+    const { env, cookie } = await withPlan({}, doc, oatsPlan(doc));
+    const mark = (id: string) =>
+      call(`${H}/plan/${WEEK}/meals/${encodeURIComponent(id)}/status`, json('PUT', { status: 'skipped', reason: 'ate-out' }, cookie), env);
+    expect((await mark(MON_OATS)).status).toBe(200);
+    expect((await mark('oats@tue-breakfast')).status).toBe(200);
+    stubClaude();
+
+    await post(`${H}/plan/${WEEK}/swap`, { mealIds: [MON_OATS] }, cookie, env);
+
+    const plan = (await (await call(`${H}/plan/${WEEK}`, { headers: { cookie } }, env)).json()) as { statuses: Record<string, unknown> };
+    expect(Object.keys(plan.statuses)).toEqual(['oats@tue-breakfast']);
+  });
+
+  it('refuses an id that is neither a meal of the week nor a fixed placement of it', async () => {
+    const doc = oatsHousehold();
+    const { env, cookie } = await withPlan({}, doc, oatsPlan(doc));
+    stubClaude();
+
+    const res = await post(`${H}/plan/${WEEK}/swap`, { mealIds: ['oats@sun-lunch'] }, cookie, env);
+
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('Unknown meal: oats@sun-lunch');
+  });
+});

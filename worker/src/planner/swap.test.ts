@@ -323,3 +323,45 @@ describe('runSwap', () => {
     expect(out.plan.issues).toContainEqual({ check: 'prices', severity: 'warning', message: 'Prices are estimates.' });
   });
 });
+
+describe('runSwap with a fixed meal', () => {
+  // A fixed meal for Ann at breakfast on Mon and Tue, with a catalogue ingredient the list can price.
+  const FIXED_ID = SPREAD_IDS[0]!;
+  const fixedHousehold = () =>
+    household({
+      fixedMeals: [
+        {
+          id: 'fx',
+          name: 'Fixed oats',
+          personIds: ['ann'],
+          days: ['mon', 'tue'],
+          slot: 'breakfast',
+          ingredients: [{ name: INGREDIENT_BY_ID[FIXED_ID]!.name, qty: 0.1, unit: 'kg' }],
+          active: true,
+        },
+      ],
+    });
+
+  it('takes the fixed meal out of its cell: its ingredient leaves the list, the cell is planned for its eaters, and other days keep it', async () => {
+    const h = fixedHousehold();
+    const saved = savedWeek(h, request());
+    const monPlacement = 'fx@mon-breakfast';
+    const tuePlacement = 'fx@tue-breakfast';
+    expect(saved.list.some((i) => i.usedIn.includes(monPlacement))).toBe(true);
+    expect(saved.fixedMeals.map((f) => f.id)).toEqual([monPlacement, tuePlacement]);
+
+    const { client, seen } = scripted([{ notes: 'swapped', meals: newMealsFor([['mon', 'breakfast']]) }]);
+    const out = await runSwap({ household: h, plan: saved, mealIds: [monPlacement], deals, matched, neverBuy: [], recentDinnerNames: [], client });
+
+    expect(out.swapped).toEqual(['mon-breakfast', monPlacement]);
+    expect(out.added).toEqual(['mon-breakfast']);
+    expect(out.plan.request.overrides).toContainEqual({ day: 'mon', slot: 'breakfast', skipFixed: true });
+    expect(out.plan.fixedMeals.map((f) => f.id)).toEqual([tuePlacement]);
+    expect(out.plan.list.some((i) => i.usedIn.includes(monPlacement))).toBe(false);
+    expect(out.plan.list.some((i) => i.usedIn.includes(tuePlacement))).toBe(true);
+    const cell = out.plan.meals.find((m) => m.id === 'mon-breakfast')!;
+    expect([...cell.eaters].sort()).toEqual(['ann', 'ben']);
+    expect(seen[0]!.payload.slots.map((s) => s.id)).toEqual(['mon-breakfast']);
+    expect(seen[0]!.payload.replacing).toContain('Fixed oats');
+  });
+});

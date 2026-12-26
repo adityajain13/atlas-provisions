@@ -1,6 +1,6 @@
 import { INGREDIENT_BY_ID, type Category } from './catalog';
 import type { FixedPlacement } from './grid';
-import type { Household } from './index';
+import type { FixedMeal, Household } from './index';
 import type { ListItem, ValidationIssue } from './plan';
 import { matchIngredient, type MatchedItem } from './match';
 import { collectOffers, cheapest, packsFor, type Offer } from './offers';
@@ -141,4 +141,22 @@ export function costFixedMeals(
     customNeeds: [...customs.values()].filter((c) => c.qty > 0),
     issues,
   };
+}
+
+/**
+ * What one placement of a fixed meal needs from the catalogue: each catalogue ingredient in base units, for everyone
+ * eating it (the same quantities costFixedMeals counts). Ingredients not in the catalogue are left out, since they
+ * cannot go into the pantry.
+ */
+export function fixedPlacementNeeds(meal: Pick<FixedMeal, 'ingredients'>, eaterCount: number): { ingredientId: string; qty: number }[] {
+  const out = new Map<string, number>();
+  for (const ing of meal.ingredients) {
+    const catalog = matchIngredient(ing.name);
+    const item = catalog ? INGREDIENT_BY_ID[catalog.ingredientId] : undefined;
+    if (!item) continue;
+    const perPerson = toBaseUnitQty(ing.qty, ing.unit, item.baseUnit, item.eachCount);
+    if (!Number.isFinite(perPerson)) continue;
+    out.set(item.id, (out.get(item.id) ?? 0) + perPerson * eaterCount);
+  }
+  return [...out].map(([ingredientId, qty]) => ({ ingredientId, qty: round2(qty) }));
 }

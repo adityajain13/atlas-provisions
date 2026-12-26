@@ -51,7 +51,7 @@ type Props = {
   onClose: () => void;
   // Opens another planned meal, from a leftover link.
   onOpenMeal: (id: string) => void;
-  // Swaps this meal (and the meals linked to it by leftovers). Absent for fixed meals and past weeks.
+  // Swaps this meal (and the meals linked to it by leftovers). Absent for past weeks.
   onSwap?: () => void;
   // The week of the saved plan this meal is in. With it, each ingredient can be marked skipped or replaced.
   weekOf?: string;
@@ -59,7 +59,7 @@ type Props = {
   presentation?: 'panel' | 'sheet';
   // A fixed meal's ingredients as typed on Household. Read-only: a fixed meal has no plan to change.
   fixedIngredients?: { name: string; qty: number; unit: string }[];
-  // "Didn't go to plan?" for a planned meal in a saved week. Absent for fixed meals and sample data.
+  // "Didn't go to plan?" for a meal in a saved week, planned or fixed. Absent for sample data.
   status?: MealStatus; // the mark this meal has now
   statusBusy?: boolean;
   statusError?: string | null;
@@ -259,9 +259,12 @@ export default function MealDetail({
         {ratingError && <p className="mt-3 text-sm text-warnLight">Could not save rating: {ratingError}</p>}
 
         {onSwap && (
-          <button type="button" onClick={onSwap} className="mt-4 flex h-11 shrink-0 items-center justify-center rounded-lg border border-edge text-sm text-paper outline-none hover:bg-line/30 focus-visible:ring-2 focus-visible:ring-herb">
-            Swap this meal
-          </button>
+          <>
+            <button type="button" onClick={onSwap} className="mt-4 flex h-11 shrink-0 items-center justify-center rounded-lg border border-edge text-sm text-paper outline-none hover:bg-line/30 focus-visible:ring-2 focus-visible:ring-herb">
+              Swap this meal
+            </button>
+            {meal.fixed && <p className="mt-2 text-sm text-muted">Swaps this day only. Your fixed meal stays for other days.</p>}
+          </>
         )}
 
         {planned && planned.ingredients.length > 0 && (
@@ -317,7 +320,7 @@ export default function MealDetail({
           </section>
         )}
 
-        {planned && onMark && (
+        {onMark && (
           <DidntGoToPlan
             canSwap={canSwapForGuests}
             busy={statusBusy}

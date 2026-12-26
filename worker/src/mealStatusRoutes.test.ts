@@ -262,3 +262,71 @@ describe('POST /plan clears the marks of the week it plans again', () => {
     expect(rows(raw, 'SELECT meal_id FROM meal_status WHERE household_id = ?', hh)).toEqual([]);
   });
 });
+
+describe('fixed meals and past weeks', () => {
+  const OATS = 'oats@sun-breakfast';
+  // Oats for Ann at breakfast on Sunday only, with sour cream as its one catalogue ingredient.
+  async function setupFixed() {
+    const doc: Household = {
+      ...household(),
+      fixedMeals: [{ id: 'oats', name: 'Oats', personIds: ['ann'], days: ['sun'], slot: 'breakfast', ingredients: [{ name: 'Sour cream', qty: 0.1, unit: 'kg' }], active: true }],
+    };
+    const ctx = await setup([OWNER], { ALLOWED_EMAILS: OWNER });
+    const cookie = ctx.cookies[OWNER]!;
+    const hh = await householdWith(ctx.raw, ctx.env, cookie, OWNER, doc);
+    const plan: MealPlan = {
+      ...storedPlan(doc),
+      fixedMeals: expandWeek(doc, REQUEST).fixed.map((p) => ({ id: p.id, name: 'Oats', day: p.day, slot: p.slot, eaters: [...p.eaters] })),
+    };
+    ctx.raw
+      .prepare('INSERT INTO meal_plans (household_id, week_of, data, created_at) VALUES (?, ?, ?, ?)')
+      .run(hh, WEEK, JSON.stringify(plan), '2026-11-01T10:00:00.000Z');
+    return { ...ctx, cookie, hh };
+  }
+
+  it('marks a fixed placement by its placement id, and clears it', async () => {
+    const { env, cookie, raw, hh } = await setupFixed();
+
+    const res = await put(OATS, { status: 'skipped', reason: 'ate-out' }, cookie, env as never);
+    expect(res.status).toBe(200);
+    expect(rows(raw, 'SELECT meal_id FROM meal_status WHERE household_id = ?', hh)).toEqual([{ meal_id: OATS }]);
+    const marked = (await (await getPlan(cookie, env as never)).json()) as { statuses: Record<string, unknown> };
+    expect(marked.statuses).toEqual({ [OATS]: { status: 'skipped', reason: 'ate-out' } });
+
+    expect((await del(OATS, cookie, env as never)).status).toBe(200);
+    const cleared = (await (await getPlan(cookie, env as never)).json()) as { statuses: Record<string, unknown> };
+    expect(cleared.statuses).toEqual({});
+  });
+
+  it('is 404 for a placement the week does not have', async () => {
+    const { env, cookie } = await setupFixed();
+    expect((await put('oats@tue-breakfast', { status: 'skipped' }, cookie, env as never)).status).toBe(404);
+  });
+
+  it('marks a meal in the week before the current one, the Sunday after it', async () => {
+    const { env, cookie, raw, hh } = await setupWeek();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));
+    try {
+      const res = await put(DINNER, { status: 'replaced', madeName: 'Lentil soup' }, cookie, env as never);
+      expect(res.status).toBe(200);
+      expect(rows(raw, 'SELECT meal_id FROM meal_status WHERE household_id = ? AND week_of = ?', hh, WEEK)).toEqual([{ meal_id: DINNER }]);
+      expect((await del(DINNER, cookie, env as never)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('puts a fixed placement’s unused ingredients into the pantry, for the people eating it', async () => {
+    const { env, cookie, raw, hh } = await setupFixed();
+    const toPantry = (body: unknown) => call(`${API}/plan/${WEEK}/meals/${encodeURIComponent(OATS)}/to-pantry`, json('POST', body, cookie), env as never);
+
+    const res = await toPantry({ merge: true, items: [{ ingredientId: 'sour-cream', qty: 0.1 }] });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { added: { ingredientId: string; qty: number }[] };
+    expect(body.added.map((i) => [i.ingredientId, i.qty])).toEqual([['sour-cream', 0.1]]);
+    expect(rows(raw, 'SELECT ingredient_id FROM pantry_items WHERE household_id = ?', hh)).toEqual([{ ingredient_id: 'sour-cream' }]);
+
+    expect((await toPantry({ items: [{ ingredientId: 'honey', qty: 0.1 }] })).status).toBe(400);
+  });
+});

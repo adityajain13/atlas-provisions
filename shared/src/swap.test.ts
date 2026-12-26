@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SwapRequestSchema, swapClosure, type LeftoverLinked } from './swap';
+import { SwapRequestSchema, swapClosure, swapTargets, type LeftoverLinked } from './swap';
 
 // A week of plain meals with no links, plus the ones a test wires up.
 const plain = (id: string): LeftoverLinked => ({ id });
@@ -92,5 +92,54 @@ describe('SwapRequestSchema', () => {
     expect(SwapRequestSchema.safeParse({ mealIds: ['m'], note: 'x'.repeat(201) }).success).toBe(false);
     expect(SwapRequestSchema.safeParse({ mealIds: ['m'], note: 'x'.repeat(200) }).success).toBe(true);
     expect(SwapRequestSchema.safeParse({ mealIds: [''] }).success).toBe(false);
+  });
+});
+
+describe('swapTargets', () => {
+  // Mon dinner feeds Tue lunch (leftovers); Mon breakfast is a planned meal sharing its cell with a fixed meal.
+  const meals = [
+    { id: 'mon-breakfast', day: 'mon' as const, slot: 'breakfast' as const, makesLeftoversFor: undefined, usesLeftoversFrom: undefined },
+    { id: 'mon-dinner', day: 'mon' as const, slot: 'dinner' as const, makesLeftoversFor: 'tue-lunch' },
+    { id: 'tue-lunch', day: 'tue' as const, slot: 'lunch' as const, usesLeftoversFrom: 'mon-dinner' },
+    { id: 'wed-lunch', day: 'wed' as const, slot: 'lunch' as const },
+  ];
+  const fixed = [
+    { id: 'oats@mon-breakfast', day: 'mon' as const, slot: 'breakfast' as const },
+    { id: 'eggs@mon-breakfast', day: 'mon' as const, slot: 'breakfast' as const },
+    { id: 'shake@thu-lunch', day: 'thu' as const, slot: 'lunch' as const },
+  ];
+
+  it('a normal selection replaces the same meals as swapClosure, and no fixed placement', () => {
+    const t = swapTargets(meals, fixed, ['mon-dinner']);
+    expect(t.mealIds).toEqual(['mon-dinner', 'tue-lunch']);
+    expect(t.fixedIds).toEqual([]);
+    expect(t.cells).toEqual([]);
+  });
+
+  it('a fixed placement swaps its whole cell: the other fixed meals there and the planned meal there, not other cells', () => {
+    const t = swapTargets(meals, fixed, ['oats@mon-breakfast']);
+    expect(t.fixedIds).toEqual(['oats@mon-breakfast', 'eggs@mon-breakfast']);
+    expect(t.mealIds).toEqual(['mon-breakfast']);
+    expect(t.cells).toEqual([{ day: 'mon', slot: 'breakfast' }]);
+  });
+
+  it('a fixed cell with no planned meal swaps only its fixed placements', () => {
+    const t = swapTargets(meals, fixed, ['shake@thu-lunch']);
+    expect(t.fixedIds).toEqual(['shake@thu-lunch']);
+    expect(t.mealIds).toEqual([]);
+    expect(t.cells).toEqual([{ day: 'thu', slot: 'lunch' }]);
+  });
+
+  it('a mixed selection takes in both, with leftover links of the planned meals', () => {
+    const t = swapTargets(meals, fixed, ['shake@thu-lunch', 'mon-dinner']);
+    expect(t.fixedIds).toEqual(['shake@thu-lunch']);
+    expect(t.mealIds).toEqual(['mon-dinner', 'tue-lunch']);
+    expect(t.cells).toEqual([{ day: 'thu', slot: 'lunch' }]);
+  });
+
+  it('ignores ids that are neither a planned meal nor a fixed placement', () => {
+    const t = swapTargets(meals, fixed, ['nope@mon-lunch', 'wed-lunch']);
+    expect(t.mealIds).toEqual(['wed-lunch']);
+    expect(t.fixedIds).toEqual([]);
   });
 });

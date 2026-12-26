@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expandWeek } from './grid';
+import { expandWeek, fixedMealIdOf, placementId } from './grid';
 import { HouseholdSchema, defaultHousehold, type Household, type FixedMeal } from './index';
 import type { PlanRequest } from './plan';
 
@@ -177,5 +177,12 @@ describe('HouseholdSchema: timeCaps', () => {
   it('rejects caps outside 5 to 180 minutes', () => {
     const bad = { ...defaultHousehold(), timeCaps: { mon: { dinner: 3 } } };
     expect(HouseholdSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('fixedMealIdOf', () => {
+  it('gives the fixed meal id behind a placement id, whatever the id holds', () => {
+    expect(fixedMealIdOf(placementId('oats', 'mon', 'breakfast'))).toBe('oats');
+    expect(fixedMealIdOf(placementId('a@b', 'tue', 'lunch'))).toBe('a@b');
   });
 });

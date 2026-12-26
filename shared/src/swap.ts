@@ -3,11 +3,12 @@
 import { z } from 'zod';
 import { GuestsSchema } from './mealStatus';
 import { leftoversFor } from './batch';
+import type { Day, Slot } from './calendar';
 
 export const SWAP_MAX_MEALS = 21;
 export const SWAP_NOTE_MAX = 200;
 
-/** Body for POST /plan/:weekOf/swap. The meals chosen; leftover links are added on the server. */
+/** Body for POST /plan/:weekOf/swap. The meals chosen, or fixed placements (their ids); leftover links are added on the server. */
 export const SwapRequestSchema = z.object({
   mealIds: z
     .array(z.string().min(1))
@@ -62,6 +63,47 @@ export function swapClosure(meals: readonly LeftoverLinked[], selectedIds: reado
     }
   }
   return meals.map((m) => m.id).filter((id) => taken.has(id));
+}
+
+/** A meal or fixed placement's day and slot: the cell it sits in. */
+export interface CellRef {
+  day: Day;
+  slot: Slot;
+}
+
+/** A fixed placement as a swap sees it: its id, and the cell it is served in. */
+export interface FixedCellLike extends CellRef {
+  id: string;
+}
+
+export interface SwapTargets {
+  mealIds: string[]; // planned meals replaced, in plan order
+  fixedIds: string[]; // fixed placements replaced, in plan order
+  cells: CellRef[]; // the cells whose fixed meals become normal cells for the week
+}
+
+/**
+ * What a selection replaces, fixed placements included. Selected ids may be planned meal ids or fixed placement ids;
+ * anything else is ignored. A fixed placement is swapped by its cell: the cell's override takes out every fixed meal
+ * in it, so the other fixed meals of that day and slot are replaced too, and so are the planned meals there, since the
+ * cell's eaters change. The chosen meals bring in their leftover links as swapClosure does.
+ */
+export function swapTargets(
+  meals: readonly (LeftoverLinked & CellRef)[],
+  fixed: readonly FixedCellLike[],
+  selectedIds: readonly string[],
+): SwapTargets {
+  const keyOf = (c: CellRef) => `${c.day}-${c.slot}`;
+  const chosen = new Set(selectedIds);
+  const cells = new Map<string, CellRef>();
+  for (const f of fixed) if (chosen.has(f.id)) cells.set(keyOf(f), { day: f.day, slot: f.slot });
+  const fixedIds = fixed.filter((f) => cells.has(keyOf(f))).map((f) => f.id);
+  const cellMealIds = meals.filter((m) => cells.has(keyOf(m))).map((m) => m.id);
+  return {
+    mealIds: swapClosure(meals, [...selectedIds, ...cellMealIds]),
+    fixedIds,
+    cells: [...cells.values()],
+  };
 }
 
 /**

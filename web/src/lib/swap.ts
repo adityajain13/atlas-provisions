@@ -1,5 +1,5 @@
 // Wording and selection for meal swapping. Pure: no DOM, no requests.
-import { SWAP_NOTE_MAX, leftoversFor, swapClosure, type Day, type MealPlan, type Slot } from '@provisions/shared';
+import { DAYS, SLOTS, SWAP_NOTE_MAX, leftoversFor, swapTargets, type CellRef, type Day, type MealPlan, type Slot } from '@provisions/shared';
 import { DAY_SHORT } from './labels';
 
 /** The note chips. Each adds its phrase to the note. */
@@ -14,7 +14,7 @@ export interface SwapEntry {
 }
 
 export interface SwapPreview {
-  closure: string[]; // every meal the swap replaces, in plan order
+  closure: string[]; // every meal and fixed placement the swap replaces, in week order
   chosen: SwapEntry[]; // the meals picked, in plan order
   linked: SwapEntry[]; // the meals the leftover links bring in, in plan order
 }
@@ -33,21 +33,31 @@ export const selectedMessage = (count: number) => `${count} selected`;
 const labelOf = (m: { day: Day; slot: Slot }) => `${DAY_SHORT[m.day]} ${m.slot}`;
 
 /**
- * What a selection replaces: the chosen meals, and the meals the leftover links bring in with them. A linked meal says
- * what links it: the meal whose leftovers it eats, or the meal that eats its leftovers.
+ * What a selection replaces: the chosen meals and fixed meals, and the meals the leftover links bring in with them, and
+ * the other fixed meals and planned meals of a fixed meal's cell. A linked meal says what links it: the meal whose
+ * leftovers it eats, the meal that eats its leftovers, or the slot it shares with a fixed meal being swapped.
  */
-export function swapPreview(plan: Pick<MealPlan, 'meals'>, selectedIds: readonly string[]): SwapPreview {
-  const closure = swapClosure(plan.meals, selectedIds);
+export function swapPreview(plan: Pick<MealPlan, 'meals'> & Partial<Pick<MealPlan, 'fixedMeals'>>, selectedIds: readonly string[]): SwapPreview {
+  const fixedMeals = plan.fixedMeals ?? [];
+  const targets = swapTargets(plan.meals, fixedMeals, selectedIds);
+  const byId = new Map(plan.meals.map((m) => [m.id, m]));
+  const fixedById = new Map(fixedMeals.map((f) => [f.id, f]));
+  const weekOrder = (id: string): number => {
+    const cell = byId.get(id) ?? fixedById.get(id);
+    return cell ? DAYS.indexOf(cell.day) * SLOTS.length + SLOTS.indexOf(cell.slot) : 0;
+  };
+  const closure = [...targets.mealIds, ...targets.fixedIds].sort((a, b) => weekOrder(a) - weekOrder(b));
   const inClosure = new Set(closure);
   const chosenIds = new Set(selectedIds);
-  const byId = new Map(plan.meals.map((m) => [m.id, m]));
+  const sameSlot = new Set(targets.cells.map((c) => cellKey(c)));
 
   const entry = (id: string, reason?: string): SwapEntry => {
-    const m = byId.get(id)!;
+    const m = byId.get(id) ?? fixedById.get(id)!;
     return { id, label: labelOf(m), name: m.name, ...(reason ? { reason } : {}) };
   };
   const reasonFor = (id: string): string | undefined => {
-    const m = byId.get(id)!;
+    const m = byId.get(id);
+    if (!m) return 'same slot as the fixed meal';
     if (m.usesLeftoversFrom && inClosure.has(m.usesLeftoversFrom)) {
       return `leftovers of ${labelOf(byId.get(m.usesLeftoversFrom)!)}`;
     }
@@ -55,6 +65,7 @@ export function swapPreview(plan: Pick<MealPlan, 'meals'>, selectedIds: readonly
     if (eater) return `makes leftovers for ${labelOf(eater)}`;
     const feeds = leftoversFor(m).filter((id) => inClosure.has(id));
     if (feeds.length > 0) return `makes leftovers for ${feeds.map((id) => labelOf(byId.get(id)!)).join(', ')}`;
+    if (sameSlot.has(cellKey(m))) return 'same slot as the fixed meal';
     return undefined;
   };
 
@@ -64,6 +75,8 @@ export function swapPreview(plan: Pick<MealPlan, 'meals'>, selectedIds: readonly
     linked: closure.filter((id) => !chosenIds.has(id)).map((id) => entry(id, reasonFor(id))),
   };
 }
+
+const cellKey = (c: CellRef) => `${c.day}-${c.slot}`;
 
 /** The line for a linked meal in the dialog: "Also swaps Tue lunch (leftovers of Mon dinner)". */
 export function linkedLine(e: SwapEntry): string {

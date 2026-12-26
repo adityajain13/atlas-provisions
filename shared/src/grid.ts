@@ -20,6 +20,11 @@ export function placementId(fixedMealId: string, day: Day, slot: Slot): string {
   return `${fixedMealId}@${day}-${slot}`;
 }
 
+/** The household's fixed meal id behind a placement id (the part before the last "@"). */
+export function fixedMealIdOf(placement: string): string {
+  return placement.slice(0, placement.lastIndexOf('@'));
+}
+
 // Schedule entries are missing unless set, and a missing entry means the person eats that meal.
 function eatsByDefault(household: Household, personId: string, day: Day, slot: Slot): boolean {
   return household.schedule[personId]?.[day]?.[slot] !== false;

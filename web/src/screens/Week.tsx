@@ -10,6 +10,8 @@ import {
   type Day,
   type FixedMeal,
   type GuestsInput,
+  fixedMealIdOf,
+  fixedPlacementNeeds,
   type MealPlan,
   type MealStatus,
   type MealStatusInput,
@@ -271,7 +273,8 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     presentation: 'panel' | 'sheet',
   ) => {
     const open = (opened.meal.id && findMeal(opened.meal.id)) || opened;
-    const planned = !open.meal.fixed && open.meal.id !== undefined;
+    // A planned meal and a fixed meal's placement both take swaps, guests and marks. Only a planned meal has a plan to read.
+    const markable = open.meal.id !== undefined;
     return {
       weekOf: plan.weekOf,
       day: open.day,
@@ -285,15 +288,15 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
         if (open.meal.rateable) void rate(open.meal.rateable, value);
       },
       onClose,
-      onSwap: !past && open.meal.id && !open.meal.fixed ? () => openSwap([open.meal.id!]) : undefined,
+      onSwap: !past && open.meal.id ? () => openSwap([open.meal.id!]) : undefined,
       presentation,
       status: open.meal.status,
       statusBusy,
       statusError,
-      onMark: planned ? (patch: MealStatusInput) => void markMeal(open.meal, patch) : undefined,
-      onClearStatus: planned && open.meal.status ? () => void clearMark(open.meal.id!) : undefined,
-      canSwapForGuests: planned && !past && isMealUpcoming(plan.weekOf, open.day, open.meal.slot, new Date()),
-      onSwapForGuests: planned ? (guests: GuestsInput, note: string) => void swapForGuests(open.meal.id!, guests, note) : undefined,
+      onMark: markable ? (patch: MealStatusInput) => void markMeal(open.meal, patch) : undefined,
+      onClearStatus: markable && open.meal.status ? () => void clearMark(open.meal.id!) : undefined,
+      canSwapForGuests: markable && !past && isMealUpcoming(plan.weekOf, open.day, open.meal.slot, new Date()),
+      onSwapForGuests: markable ? (guests: GuestsInput, note: string) => void swapForGuests(open.meal.id!, guests, note) : undefined,
     };
   };
   const todayIso = torontoDate();
@@ -317,7 +320,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     const chosen = id !== undefined && selected.includes(id);
     return {
       choosing,
-      selectable: choosing && id !== undefined && !m.fixed,
+      selectable: choosing && id !== undefined,
       chosen,
       linked: id !== undefined && linkedIds.includes(id),
       busy: id !== undefined && swapping.includes(id),
@@ -373,8 +376,10 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
   // Swaps the meals of the confirm dialog. The planner fills the freed slots; the week is then reloaded.
   async function runSwap(ids: string[], note: string, guests?: GuestsInput) {
-    const replaced = swapPreview(plan, ids).closure;
-    const replacedNames = plan.meals.filter((m) => m.id !== undefined && replaced.includes(m.id)).map((m) => m.name);
+    const preview = swapPreview(plan, ids);
+    const replaced = preview.closure;
+    const entries = [...preview.chosen, ...preview.linked];
+    const replacedNames = replaced.map((id) => entries.find((e) => e.id === id)?.name).filter((n): n is string => n !== undefined);
     setDialog(null);
     // The meal panel would cover the progress, so it closes as the swap starts.
     closeMeal();
@@ -504,12 +509,20 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
   // The ingredient checklist for a meal that did not use them. A meal with none goes straight on.
   function openPantry(sourceId: string, then: { ids: string[]; note: string } | null) {
+    // A planned meal's ingredients, or a fixed placement's: the catalogue ingredients of its fixed meal, for its eaters.
     const meal = plan.meals.find((m) => m.id === sourceId);
-    if (!meal || meal.ingredients.length === 0) {
+    const placement = plan.fixedMeals.find((f) => f.id === sourceId);
+    const fixedMeal = placement ? fixedMeals.find((m) => m.id === fixedMealIdOf(sourceId)) : undefined;
+    const ingredients = meal
+      ? meal.ingredients
+      : placement && fixedMeal
+        ? fixedPlacementNeeds(fixedMeal, placement.eaters.length)
+        : [];
+    if (ingredients.length === 0) {
       finishDialogs(then);
       return;
     }
-    setPantryFor({ sourceId, choices: pantryChoices(meal), then, busy: false, error: null });
+    setPantryFor({ sourceId, choices: pantryChoices({ ingredients }), then, busy: false, error: null });
   }
 
   // What comes after the dialogs: a swap the leftovers prompt asked for.
@@ -789,7 +802,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                     })}
                   </div>
                 )}
-                {!past && !st.choosing && m.id && !m.fixed && (
+                {!past && !st.choosing && m.id && (
                   <button type="button" onClick={() => openSwap([m.id!])} className={`mt-3 w-full ${secondaryBtn}`}>
                     Swap
                   </button>
@@ -925,7 +938,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                             state={cardState(m)}
                             onOpen={() => {
                               if (choosing) {
-                                if (m.id && !m.fixed) toggleMeal(m.id);
+                                if (m.id) toggleMeal(m.id);
                               } else {
                                 setOpenMeal({ day: d.key, meal: m });
                               }
@@ -1160,7 +1173,7 @@ function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void;
       type="button"
       onClick={onOpen}
       title={meal.name}
-      disabled={state.choosing && !!meal.fixed}
+      disabled={state.choosing && !state.selectable}
       aria-pressed={state.selectable ? state.chosen : undefined}
       aria-busy={state.busy || undefined}
       className={`${RING} relative flex min-h-[112px] w-full min-w-0 flex-1 flex-col overflow-hidden rounded-lg border p-3 text-left hover:border-edge disabled:cursor-not-allowed disabled:opacity-50 ${state.selectable ? 'pr-9' : ''} ${tone} ${

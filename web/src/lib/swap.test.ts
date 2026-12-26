@@ -75,3 +75,31 @@ describe('withChip', () => {
     expect(withChip('', 'Different protein')).toBe('different protein');
   });
 });
+
+describe('swapPreview with a fixed meal', () => {
+  // Ann's oats at Mon breakfast, with Ben's planned breakfast in the same cell; Wed breakfast stands alone.
+  const fixedPlan = {
+    meals: [meal('mon-breakfast', { eaters: ['ben'], name: 'Eggs' }), meal('wed-breakfast', { eaters: ['ann'], name: 'Toast' })],
+    fixedMeals: [
+      { id: 'oats@mon-breakfast', name: 'Oats', day: 'mon' as const, slot: 'breakfast' as const, eaters: ['ann'] },
+      { id: 'oats@wed-breakfast', name: 'Oats', day: 'wed' as const, slot: 'breakfast' as const, eaters: ['ann'] },
+    ],
+  };
+
+  it('a fixed meal replaces its cell: the planned meal there comes in as the same slot', () => {
+    const p = swapPreview(fixedPlan, ['oats@mon-breakfast']);
+    expect(p.closure).toEqual(['mon-breakfast', 'oats@mon-breakfast']);
+    expect(p.chosen.map((e) => [e.id, e.label, e.name])).toEqual([['oats@mon-breakfast', 'Mon breakfast', 'Oats']]);
+    expect(p.linked).toEqual([{ id: 'mon-breakfast', label: 'Mon breakfast', name: 'Eggs', reason: 'same slot as the fixed meal' }]);
+  });
+
+  it('a mixed selection lists the fixed meal and the planned meal in week order', () => {
+    const p = swapPreview(fixedPlan, ['wed-breakfast', 'oats@mon-breakfast']);
+    expect(p.closure).toEqual(['mon-breakfast', 'oats@mon-breakfast', 'wed-breakfast']);
+    expect(p.chosen.map((e) => e.id)).toEqual(['oats@mon-breakfast', 'wed-breakfast']);
+  });
+
+  it('a plan without fixed meals behaves as before', () => {
+    expect(swapPreview({ meals: fixedPlan.meals }, ['mon-breakfast']).closure).toEqual(['mon-breakfast']);
+  });
+});

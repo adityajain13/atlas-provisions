@@ -21,6 +21,8 @@ import {
   defaultHousehold,
   PLAN_WINDOW_MESSAGE,
   isPlannableWeek,
+  fixedMealIdOf,
+  fixedPlacementNeeds,
   isSundayIso,
   alwaysBuyId,
   blockedIds,
@@ -537,7 +539,8 @@ app.post(`${API}/plan/:weekOf/swap`, async (c) => {
   } catch (e) {
     return c.text(e instanceof Error ? e.message : 'Swap failed', 500);
   }
-  const known = new Set(saved.meals.map((m) => m.id));
+  // A chosen id is a planned meal or a fixed placement of the week (its id is "<fixed meal>@<day>-<slot>").
+  const known = new Set([...saved.meals.map((m) => m.id), ...saved.fixedMeals.map((f) => f.id)]);
   const unknown = parsed.data.mealIds.find((id) => !known.has(id));
   if (unknown !== undefined) return c.text(`Unknown meal: ${unknown}`, 400);
 
@@ -579,6 +582,7 @@ app.post(`${API}/plan/:weekOf/swap`, async (c) => {
     emit({ stage: 'saving' });
     await savePlan(c.env.DB, householdId, result.plan, stored);
     // Swapped meals are new: their marks go. Their ids may be reused by the new meals, so they must not carry over.
+    // A swapped fixed placement's mark goes with it: its cell is a normal cell from now on.
     await clearWeekStatuses(c.env.DB, householdId, weekOf, result.swapped);
     await recordUsage(c.env.DB, householdId, 'swap', usageMonth(today));
     return result;
@@ -915,7 +919,10 @@ app.put(`${API}/plan/:weekOf/meals/:mealId/status`, async (c) => {
   const mealId = c.req.param('mealId');
   const plan = await loadPlan(c.env.DB, householdId, weekOf);
   if (!plan) return c.text('No plan for this week', 404);
-  if (!plan.meals.some((m) => m.id === mealId)) return c.text('No such meal in this week', 404);
+  // A planned meal, or a fixed placement of the week (fixed meals are marked by their placement id).
+  if (!plan.meals.some((m) => m.id === mealId) && !plan.fixedMeals.some((f) => f.id === mealId)) {
+    return c.text('No such meal in this week', 404);
+  }
 
   const status = parsed.data;
   await upsertMealStatus(c.env.DB, householdId, weekOf, mealId, status, new Date().toISOString());
@@ -950,15 +957,25 @@ app.post(`${API}/plan/:weekOf/meals/:mealId/to-pantry`, async (c) => {
   const householdId = c.get('householdId');
   const plan = await loadPlan(c.env.DB, householdId, weekOf);
   if (!plan) return c.text('No plan for this week', 404);
-  const meal = plan.meals.find((m) => m.id === c.req.param('mealId'));
-  if (!meal) return c.text('No such meal in this week', 404);
+  const mealId = c.req.param('mealId');
+  // A planned meal's ingredients, or a fixed placement's: the catalogue ingredients of its fixed meal, for its eaters.
+  const planned = plan.meals.find((m) => m.id === mealId);
+  const placement = planned ? undefined : plan.fixedMeals.find((f) => f.id === mealId);
+  if (!planned && !placement) return c.text('No such meal in this week', 404);
+  const ingredientsOf = async (): Promise<{ ingredientId: string }[]> => {
+    if (planned) return planned.ingredients;
+    const household = await loadHousehold(c.env.DB, householdId);
+    const fixedMeal = household.fixedMeals.find((m) => m.id === fixedMealIdOf(mealId));
+    return fixedMeal && placement ? fixedPlacementNeeds(fixedMeal, placement.eaters.length) : [];
+  };
+  const ingredients = await ingredientsOf();
 
   const today = torontoDate();
   const pending: PantryItem[] = [];
   for (const { ingredientId, qty } of parsed.data.items) {
     const catalog = INGREDIENT_BY_ID[ingredientId];
     if (!catalog) return c.text(`Unknown ingredient: ${ingredientId}`, 400);
-    if (!meal.ingredients.some((i) => i.ingredientId === ingredientId)) {
+    if (!ingredients.some((i) => i.ingredientId === ingredientId)) {
       return c.text(`${catalog.name} is not an ingredient of that meal`, 400);
     }
     pending.push({
