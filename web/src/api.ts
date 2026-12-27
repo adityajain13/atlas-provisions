@@ -257,6 +257,26 @@ export async function relistPlan(weekOf: string): Promise<MealPlan> {
   return readStoredPlan((await res.json()) as MealPlan) as MealPlan;
 }
 
+/** The admin preview: a week planned from the recipe library, with no model call. The server saves nothing. */
+export interface LibraryPreview {
+  plan: MealPlan;
+  considered: number; // library recipes that pass the hard rules for at least one cell
+  ms: number; // how long the planner took
+  recipeCount: number; // recipes in the library
+}
+
+export async function previewLibraryPlan(req: PlanRequest): Promise<LibraryPreview> {
+  const res = await ensureOk(
+    await authFetch(`${BASE}/plan/library-preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+    }),
+  );
+  const body = (await res.json()) as LibraryPreview;
+  return { ...body, plan: readStoredPlan(body.plan) as MealPlan };
+}
+
 /** The saved plan for a week with the statuses marked on its meals ("Didn't go to plan?"), or null when there is none. */
 export async function getWeekPlan(weekOf: string): Promise<{ plan: MealPlan; statuses: Record<string, MealStatus> } | null> {
   const res = await authFetch(`${BASE}/plan/${weekOf}`);

@@ -1,12 +1,12 @@
 // The recipe library: admins import and list recipes; everyone else is refused. Invalid recipes come back with their
 // problems and are not stored. Approved rows in D1 override the seed set, and the library is cached for ten minutes.
 // The real Worker app on a real in-memory database. No network.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseSync } from 'node:sqlite';
-import { type Recipe } from '@provisions/shared';
+import { DAYS, PLAN_WINDOW_MESSAGE, SLOTS, defaultHousehold, type Household, type Recipe } from '@provisions/shared';
 import { SEED_RECIPES } from '@provisions/shared/src/recipes/seed';
 import { clearRecipeCache, loadRecipes } from './recipes';
-import { API, call, count, json, setup } from './testing/app';
+import { API, call, count, householdWith, json, setup } from './testing/app';
 
 const ADMIN = 'admin@example.com';
 const MEMBER = 'member@example.com';
@@ -151,5 +151,95 @@ describe('the library the planner reads', () => {
 
     expect((await loadRecipes(DB, t0 + 5 * 60_000)).some((r) => r.id === 'late-add')).toBe(false);
     expect((await loadRecipes(DB, t0 + 11 * 60_000)).some((r) => r.id === 'late-add')).toBe(true);
+  });
+});
+
+describe('the library preview plan, admins only', () => {
+  const PREVIEW = `${API}/plan/library-preview`;
+  // The plan window is judged against today, so the clock is set inside it (the current week is 2026-11-01).
+  const WEEK = '2026-11-15';
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-05T17:00:00Z'));
+    clearRecipeCache();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A two-person household that owns the common equipment, buys at one store and eats every slot. */
+  function household(): Household {
+    const base = defaultHousehold();
+    const people = [
+      { id: 'ann', name: 'Ann', dietTags: [], allergies: [] },
+      { id: 'ben', name: 'Ben', dietTags: [], allergies: [] },
+    ];
+    const schedule = Object.fromEntries(
+      people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
+    );
+    const owned = ['Oven', 'Stovetop', 'Microwave', 'Blender'];
+    return {
+      ...base,
+      people,
+      schedule,
+      equipment: base.equipment.map((e) => ({ ...e, owned: owned.includes(e.name) })),
+      stores: base.stores.map((s, i) => (i === 0 ? { ...s, enabled: true } : s)),
+      postalCode: 'M5V 2T6',
+    };
+  }
+
+  const request = { weekOf: WEEK, budget: 150, cravings: [], overrides: [], useItUp: false };
+
+  it('refuses a signed-in member who is not an admin, and plans nothing', async () => {
+    const { raw, env, cookies } = await setup([ADMIN, MEMBER], ENV);
+    allow(raw, MEMBER);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await call(PREVIEW, json('POST', request, cookies[MEMBER]), env);
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe('Only admins can preview the recipe library plan.');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(count(raw, 'meal_plans')).toBe(0);
+  });
+
+  it('plans the week from the library for an admin, without calling a model or saving the plan', async () => {
+    const { raw, env, cookies } = await setup([ADMIN], ENV);
+    await householdWith(raw, env, cookies[ADMIN]!, ADMIN, household());
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await call(PREVIEW, json('POST', request, cookies[ADMIN]), env);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      plan: { weekOf: string; meals: { day: string; slot: string; name: string }[]; issues: { severity: string }[] };
+      considered: number;
+      ms: number;
+      recipeCount: number;
+    };
+    expect(body.plan.weekOf).toBe(WEEK);
+    expect(body.plan.meals).toHaveLength(DAYS.length * SLOTS.length);
+    expect(body.plan.issues.filter((i) => i.severity === 'error')).toEqual([]);
+    expect(body.recipeCount).toBe(SEED_RECIPES.length);
+    expect(body.considered).toBeGreaterThan(0);
+    expect(typeof body.ms).toBe('number');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(count(raw, 'meal_plans')).toBe(0);
+  });
+
+  it('refuses a week that cannot be planned, and a body that is not a plan request', async () => {
+    const { raw, env, cookies } = await setup([ADMIN], ENV);
+    await householdWith(raw, env, cookies[ADMIN]!, ADMIN, household());
+
+    const past = await call(PREVIEW, json('POST', { ...request, weekOf: '2026-10-25' }, cookies[ADMIN]), env);
+    expect(past.status).toBe(400);
+    expect(await past.text()).toBe(PLAN_WINDOW_MESSAGE);
+
+    const bad = await call(PREVIEW, json('POST', { ...request, budget: 0 }, cookies[ADMIN]), env);
+    expect(bad.status).toBe(400);
+    expect(await bad.text()).toContain('budget');
   });
 });

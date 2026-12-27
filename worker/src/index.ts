@@ -24,34 +24,23 @@ import {
   fixedMealIdOf,
   fixedPlacementNeeds,
   isSundayIso,
-  alwaysBuyId,
-  blockedIds,
-  matchFlyerItem,
   newId,
   planReceiptCommit,
   planWeekOf,
   ratingSignals,
   recentDinnerNames,
   addDaysIso,
-  scoreDeals,
   torontoDate,
   usageCapsFrom,
   usageMonth,
-  type Deal,
   type FlyerItem,
   type Household,
-  type MatchedItem,
   type MealPlan,
   type PantryItem,
-  type PriceSource,
   type Rating,
   type UsageKind,
-  estimateOffers,
   SITE_BANNER_IDS,
   isSiteBanner,
-  postalKeyOf,
-  siteOffers,
-  type Offer,
   isRealIsoDate,
   sundayOnOrBefore,
   widgetPrepDate,
@@ -62,12 +51,9 @@ import flyerFixture from '../fixtures/flyer-sample.json';
 import historyFixture from '../fixtures/history-sample.json';
 import {
   commitReceiptRows,
-  currentFlyerItems,
-  overlappingFlyerItems,
   insertMissingChecks,
   deletePantryItem,
   flyerCountsForDate,
-  householdReceiptPrices,
   insertFlyerItems,
   insertPantryItem,
   insertPriceHistory,
@@ -87,11 +73,9 @@ import {
   RATING_WINDOW_DAYS,
   loadRatings,
   plansBetween,
-  priceHistory,
   saveHouseholdDocument,
   savePlan,
   setCheck,
-  sitePriceRows,
   undoPlan,
   updatePantryItem,
   upsertRating,
@@ -101,6 +85,7 @@ import { anthropicClient, anthropicPrepClient } from './planner/claude';
 import { enabledStores, notRunSummary, refreshWaitMinutes, runIngest, runScheduledIngest } from './ingest';
 import { attachPrep } from './planner/prep';
 import { runPlanner, type PlanProgress } from './planner/run';
+import { estimatedPricesIssue, flyerPostal, loadDeals, planInputs } from './planner/inputs';
 import { runSwap } from './planner/swap';
 import { rebuildList, type RelistContext } from './planner/relist';
 import { MAX_RECEIPT_IMAGE_CHARS, parseReceiptImage } from './receipts';
@@ -111,12 +96,11 @@ import { accessRoutes } from './accessRoutes';
 import { recipeRoutes } from './recipeRoutes';
 import { feedbackRoutes, planFeedback } from './feedbackRoutes';
 import { tntSyncRoutes } from './tntSyncRoutes';
-import { tntLocations } from './tntSync';
 import { CANADA_ONLY_MESSAGE, isUsHousehold } from './canadaOnly';
 import { capMessage, recordUsage } from './usage';
 import { householdHasAdmin } from './access';
 import { storeSyncReadings } from './storeSync';
-import { SITE_BUDGET, SITE_PRICE_DAYS, SCHEDULED_SUBREQUEST_LIMIT, cachedLocations, runScheduledSite, runSitePrices, siteStatus, siteTargets, siteWaitMinutes } from './sitePrices';
+import { SITE_BUDGET, SCHEDULED_SUBREQUEST_LIMIT, cachedLocations, runScheduledSite, runSitePrices, siteStatus, siteTargets, siteWaitMinutes } from './sitePrices';
 import { rankStores, originPoint, type Candidate } from './locationSearch';
 
 type Env = AuthEnv & {
@@ -135,8 +119,6 @@ type Env = AuthEnv & {
 const API = '/provisions/api';
 const DEFAULT_PLANNER_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_PREP_MODEL = 'claude-haiku-5-5';
-// Receipt prices this many days old or newer can stand in for a flyer price the household's stores do not run.
-const RECEIPT_ESTIMATE_DAYS = 90;
 export const app = new Hono<{ Bindings: Env; Variables: SessionVars }>();
 
 // Sign-in is required for every API route except health and /auth/* (checked in the middleware).
@@ -152,102 +134,6 @@ function formatZod(error: ZodError): string {
   return error.issues
     .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
     .join('; ');
-}
-
-/** The household's area as flyer rows and Flipp searches key it: a postal code without the space, or a US ZIP's 5 digits. Undefined when there is none. */
-const flyerPostal = (household: Household): string | undefined => postalKeyOf(household.postalCode) ?? undefined;
-
-/**
- * The flyer items that price a week starting on `weekOf`, for a postal code. The flyers valid that Sunday come
- * first. When none are out yet, the flyers that overlap the week are used, and then the flyers valid today.
- * A household with no postal code has no flyers.
- */
-async function flyerItemsFor(
-  db: D1Database,
-  postalCode: string | undefined,
-  weekOf: string,
-  today: string,
-): Promise<{ items: FlyerItem[]; source: PriceSource }> {
-  if (!postalCode) return { items: [], source: 'current' };
-  const onDay = await currentFlyerItems(db, postalCode, weekOf);
-  if (onDay.length > 0) return { items: onDay, source: 'week' };
-  const overlap = await overlappingFlyerItems(db, postalCode, weekOf, addDaysIso(weekOf, 6));
-  if (overlap.length > 0) return { items: overlap, source: 'overlap' };
-  return { items: await currentFlyerItems(db, postalCode, today), source: 'current' };
-}
-
-/**
- * Matched and scored flyer items for a shopping date, from the household's enabled stores. Used by /deals and
- * the planner. Also returns the household and the never-buy ingredient ids. The planner passes the plan week's
- * Sunday, so the week is priced from the flyers valid that day.
- */
-async function loadDeals(
-  env: Env,
-  householdId: string,
-  date: string,
-): Promise<{
-  household: Household;
-  matched: MatchedItem[];
-  unmatched: string[];
-  deals: Deal[];
-  neverBuy: string[];
-  priceSource: PriceSource;
-  estimates: Offer[]; // site prices from the last 14 days, then receipt prices from the last 90 days, where no flyer prices a store
-}> {
-  const household = await loadHousehold(env.DB, householdId);
-  // What the household last paid at each store, from its receipts. Estimates only where no flyer prices that store.
-  const today = torontoDate();
-  const estimateFrom = addDaysIso(today, -RECEIPT_ESTIMATE_DAYS);
-  // The flyers, the price history and the store prices depend only on the household and the date, so they load together.
-  // A store's regular site price (its location picked in Household) comes before a receipt price for the same store.
-  const [{ items: flyerItems, source: priceSource }, history, sitePrices, receipts] = await Promise.all([
-    flyerItemsFor(env.DB, flyerPostal(household), date, today),
-    priceHistory(env.DB, householdId, addDaysIso(date, -56)),
-    sitePriceRows(
-      env.DB,
-      [...siteTargets(household).map((t) => ({ store: t.store.name, storeId: t.storeId })), ...tntLocations(household)],
-      addDaysIso(today, -SITE_PRICE_DAYS),
-    ),
-    householdReceiptPrices(env.DB, householdId, estimateFrom, today),
-  ]);
-
-  // Only enabled stores count. If none are enabled, every store in the flyer is used.
-  const enabled = new Set(household.stores.filter((s) => s.enabled).map((s) => s.name));
-  const inScope = enabled.size > 0 ? flyerItems.filter((i) => enabled.has(i.store)) : flyerItems;
-
-  const matched: MatchedItem[] = [];
-  const unmatched: string[] = [];
-  for (const item of inScope) {
-    const m = matchFlyerItem(item);
-    if (m) matched.push(m);
-    else unmatched.push(item.rawName);
-  }
-
-  const estimates = [
-    ...siteOffers(sitePrices, addDaysIso(today, -SITE_PRICE_DAYS), today),
-    ...estimateOffers(receipts, estimateFrom, today),
-  ];
-
-  // Item rules name foods in free text. A never-buy name blocks every ingredient it covers, less the ones the
-  // household un-ticked. An always-buy name keeps its single best match.
-  const itemRules = (rule: 'always' | 'never') => household.itemRules.filter((r) => r.rule === rule);
-  const neverBuy = [...new Set(itemRules('never').flatMap(blockedIds))];
-  const alwaysBuy = itemRules('always')
-    .map((r) => alwaysBuyId(r.name))
-    .filter((id): id is string => id !== undefined);
-
-  const allergens = [...new Set(household.people.flatMap((p) => p.allergies))];
-
-  const deals = scoreDeals(matched, {
-    history,
-    neverBuy,
-    alwaysBuy,
-    allergens,
-    shoppingDate: date,
-    householdSize: Math.max(1, household.people.length),
-  });
-
-  return { household, matched, unmatched, deals, neverBuy, priceSource, estimates };
 }
 
 /** A 429 for a household that has used up a monthly cap, or null when it may go ahead. */
@@ -308,44 +194,19 @@ function ndjson(c: Context, work: (emit: Emit) => Promise<object>): Response {
  */
 async function planWeek(env: Env, apiKey: string, householdId: string, request: PlanRequest, emit: Emit): Promise<MealPlan> {
   const today = torontoDate();
-  // Plans starting up to 21 days before the week can hold dinners in the 14-day window. None of these depend on each
-  // other, so they load together.
-  const [deal, earlier, earlierStatuses, pantry, ratingRows, feedback] = await Promise.all([
-    loadDeals(env, householdId, request.weekOf),
-    plansBetween(env.DB, householdId, addDaysIso(request.weekOf, -21), request.weekOf),
-    loadStatusesBetween(env.DB, householdId, addDaysIso(request.weekOf, -21), request.weekOf),
-    loadPantry(env.DB, householdId),
-    loadRatings(env.DB, householdId, addDaysIso(today, -RATING_WINDOW_DAYS)),
-    planFeedback(env.DB, householdId, today),
-  ]);
-  const { household, matched, deals, neverBuy, priceSource, estimates } = deal;
-  const ratings = ratingSignals(ratingRows, household.people, today);
+  // The week's deals, prices, pantry, ratings and recent dinners, loaded together (see planInputs).
+  const { priceSource, ...inputs } = await planInputs(env.DB, householdId, request, today);
   // One Claude call makes the meals and, when a prep day is set, the prep list.
   const plan = await runPlanner({
-    household,
-    request,
-    deals,
-    matched,
-    neverBuy,
-    recentDinnerNames: recentDinnerNames(earlier, request.weekOf, 14, earlierStatuses),
-    pantry,
-    ratings,
-    feedback,
-    today,
-    estimates,
+    ...inputs,
     client: anthropicClient(apiKey, env.PLANNER_MODEL ?? DEFAULT_PLANNER_MODEL),
     prepClient: anthropicPrepClient(apiKey, env.PREP_MODEL ?? DEFAULT_PREP_MODEL),
     onProgress: (p: PlanProgress) => emit(p),
   });
   plan.priceSource = priceSource;
   // Next week's flyers are often not out yet; the plan says its prices are estimates.
-  if (priceSource === 'current' && request.weekOf > planWeekOf(new Date())) {
-    plan.issues.push({
-      check: 'prices',
-      severity: 'warning',
-      message: "Prices are estimates from the current flyer; next week's flyers aren't out yet.",
-    });
-  }
+  const pricesNote = estimatedPricesIssue(priceSource, request.weekOf);
+  if (pricesNote) plan.issues.push(pricesNote);
   // A new plan that replaces one keeps the old one, so the change can be undone.
   emit({ stage: 'saving' });
   await savePlan(env.DB, householdId, plan, await loadPlanData(env.DB, householdId, request.weekOf));

@@ -1,10 +1,14 @@
 // The recipe library for admins: list the stored recipes with one status, and import a batch as pending or approved.
 // Mounted with the other API routes, behind sign-in. Every route checks the admin rule first.
 import { Hono } from 'hono';
-import { RECIPE_STATUSES, type RecipeStatus } from '@provisions/shared';
+import type { ZodError } from 'zod';
+import { PLAN_WINDOW_MESSAGE, PlanRequestSchema, RECIPE_STATUSES, isPlannableWeek, type RecipeStatus } from '@provisions/shared';
 import { isAdmin } from './access';
 import type { AuthMiddlewareEnv, SessionVars } from './authMiddleware';
-import { listRecipeRows, upsertRecipes } from './recipes';
+import { estimatedPricesIssue, planInputs } from './planner/inputs';
+import { weekFrame } from './planner/run';
+import { planFromLibrary } from './library/optimize';
+import { listRecipeRows, loadRecipes, upsertRecipes } from './recipes';
 
 export const recipeRoutes = new Hono<{ Bindings: AuthMiddlewareEnv; Variables: SessionVars }>();
 
@@ -36,3 +40,36 @@ recipeRoutes.post('/recipes/import', async (c) => {
   const results = await upsertRecipes(c.env.DB, body.recipes, status);
   return c.json({ status, saved: results.filter((r) => r.ok).length, results });
 });
+
+const NOT_ADMIN_PLAN = 'Only admins can preview the recipe library plan.';
+
+/**
+ * Admins only: plans a week from the stored recipe library, with no model call, and returns the plan without saving it.
+ * The request is checked like POST /plan's. The household's data is loaded the same way (see planInputs).
+ */
+recipeRoutes.post('/plan/library-preview', async (c) => {
+  if (!(await isAdmin(c.env.DB, c.env, c.get('email')))) return c.text(NOT_ADMIN_PLAN, 403);
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.text('Body must be JSON', 400);
+  }
+  const parsed = PlanRequestSchema.safeParse(body);
+  if (!parsed.success) return c.text(formatIssues(parsed.error), 400);
+  const request = parsed.data;
+  if (!isPlannableWeek(request.weekOf, new Date())) return c.text(PLAN_WINDOW_MESSAGE, 400);
+
+  const inputs = await planInputs(c.env.DB, c.get('householdId'), request);
+  const recipes = await loadRecipes(c.env.DB);
+  const { plan, considered, ms } = planFromLibrary(weekFrame(inputs), recipes);
+  plan.priceSource = inputs.priceSource;
+  const pricesNote = estimatedPricesIssue(inputs.priceSource, request.weekOf);
+  if (pricesNote) plan.issues.push(pricesNote);
+  return c.json({ plan, considered, ms, recipeCount: recipes.length });
+});
+
+function formatIssues(error: ZodError): string {
+  return error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; ');
+}

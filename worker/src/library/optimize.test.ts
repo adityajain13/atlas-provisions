@@ -1,0 +1,248 @@
+// The recipe library planner, on the seed set: the hard rules hold in the plan itself, the same input gives the same
+// plan, a cook-once batch has the shape the validator accepts, a cell nothing fits is a warning, and a typical week is
+// planned well inside two seconds. No network.
+import { describe, expect, it } from 'vitest';
+import { INGREDIENT_BY_ID, defaultHousehold, validate, type Household, type MealPlan, type PlanRequest, type PlannedMeal, type Recipe } from '@provisions/shared';
+import { SEED_RECIPES } from '@provisions/shared/src/recipes/seed';
+import { validationContext, weekFrame, type WeekFrame } from '../planner/run';
+import { planFromLibrary } from './optimize';
+
+const OWNED = ['Oven', 'Stovetop', 'Microwave', 'Blender', 'Air fryer', 'Instant Pot', 'Rice cooker', 'Food processor', 'Slow cooker'];
+const REQUEST: PlanRequest = { weekOf: '2027-01-03', budget: 150, cravings: [], overrides: [], useItUp: false };
+
+/** A two-person household that owns the common equipment and buys at one enabled store. */
+function household(over: Partial<Household> = {}): Household {
+  const base = defaultHousehold();
+  return {
+    ...base,
+    people: [
+      { id: 'ana', name: 'Ana', dietTags: [], allergies: [] },
+      { id: 'ben', name: 'Ben', dietTags: [], allergies: [] },
+    ],
+    equipment: base.equipment.map((e) => ({ ...e, owned: OWNED.includes(e.name) })),
+    stores: base.stores.map((s, i) => (i === 0 ? { ...s, enabled: true } : s)),
+    postalCode: 'M5V 2T6',
+    ...over,
+  };
+}
+
+function frameFor(h: Household, request: PlanRequest = REQUEST, extra: { neverBuy?: string[]; recentDinnerNames?: string[] } = {}): WeekFrame {
+  return weekFrame({
+    household: h,
+    request,
+    deals: [],
+    matched: [],
+    neverBuy: extra.neverBuy ?? [],
+    recentDinnerNames: extra.recentDinnerNames ?? [],
+    today: '2026-12-27',
+  });
+}
+
+const recipeNamed = (name: string): Recipe => {
+  const found = SEED_RECIPES.find((r) => r.name === name);
+  if (!found) throw new Error(`no seed recipe named ${name}`);
+  return found;
+};
+
+const errorsOf = (plan: MealPlan) => plan.issues.filter((i) => i.severity === 'error');
+
+describe('seed recipes', () => {
+  it('have unique names, so a planned meal can be traced back to its recipe', () => {
+    const names = SEED_RECIPES.map((r) => r.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe('the hard rules hold in the plan', () => {
+  it('never serves an eater a food they are allergic to', () => {
+    const h = household();
+    h.people = h.people.map((p) => ({ ...p, allergies: ['dairy', 'peanut', 'egg'] }));
+    const { plan } = planFromLibrary(frameFor(h), SEED_RECIPES);
+    expect(plan.meals.length).toBeGreaterThan(0);
+    for (const meal of plan.meals) {
+      for (const eater of meal.eaters) {
+        const person = h.people.find((p) => p.id === eater)!;
+        for (const ing of meal.ingredients) {
+          const allergens = INGREDIENT_BY_ID[ing.ingredientId]!.allergens;
+          expect(allergens.filter((a) => person.allergies.includes(a))).toEqual([]);
+        }
+      }
+    }
+    expect(errorsOf(plan).filter((i) => i.check === 'allergen')).toEqual([]);
+  });
+
+  it('serves a vegetarian eater only vegetarian ingredients', () => {
+    const h = household();
+    h.people = h.people.map((p) => (p.id === 'ana' ? { ...p, dietTags: ['vegetarian'] } : p));
+    const { plan } = planFromLibrary(frameFor(h), SEED_RECIPES);
+    for (const meal of plan.meals.filter((m) => m.eaters.includes('ana'))) {
+      for (const ing of meal.ingredients) expect(INGREDIENT_BY_ID[ing.ingredientId]!.vegetarian).toBe(true);
+    }
+  });
+
+  it('cooks only with equipment the household owns', () => {
+    const h = household();
+    h.equipment = h.equipment.map((e) => ({ ...e, owned: ['Stovetop', 'Microwave'].includes(e.name) }));
+    const { plan } = planFromLibrary(frameFor(h), SEED_RECIPES);
+    const owned = new Set(['Stovetop', 'Microwave']);
+    for (const meal of plan.meals.filter((m) => m.ingredients.length > 0)) {
+      for (const needed of recipeNamed(meal.name).equipment) expect(owned.has(needed)).toBe(true);
+    }
+  });
+
+  it('keeps every planned meal within its time cap', () => {
+    const h = household({ timeCaps: { mon: { dinner: 20 }, wed: { lunch: 15 } } });
+    const frame = frameFor(h);
+    const { plan } = planFromLibrary(frame, SEED_RECIPES);
+    for (const meal of plan.meals) {
+      const cell = frame.cells.find((c) => c.day === meal.day && c.slot === meal.slot);
+      if (cell?.maxMinutes !== undefined) expect(meal.activeMinutes).toBeLessThanOrEqual(cell.maxMinutes);
+    }
+  });
+
+  it('never buys a never-buy ingredient, and no meal is built around a never-buy word', () => {
+    const h = household({ itemRules: [{ id: 'pork', name: 'pork', rule: 'never' }] });
+    const { plan } = planFromLibrary(frameFor(h, REQUEST, { neverBuy: ['green-onions'] }), SEED_RECIPES);
+    for (const meal of plan.meals) {
+      expect(meal.ingredients.map((i) => i.ingredientId)).not.toContain('green-onions');
+      expect(meal.name.toLowerCase()).not.toContain('pork');
+    }
+    expect(errorsOf(plan).filter((i) => i.check === 'never-buy')).toEqual([]);
+  });
+
+  it('does not plan a dinner that was served in the last two weeks', () => {
+    const { plan } = planFromLibrary(frameFor(household(), REQUEST, { recentDinnerNames: ['Chana masala'] }), SEED_RECIPES);
+    for (const meal of plan.meals.filter((m) => m.slot === 'dinner')) expect(meal.name).not.toBe('Chana masala');
+  });
+});
+
+describe('determinism', () => {
+  it('gives the same plan for the same input', () => {
+    const a = planFromLibrary(frameFor(household()), SEED_RECIPES).plan;
+    const b = planFromLibrary(frameFor(household()), SEED_RECIPES).plan;
+    expect(b.meals).toEqual(a.meals);
+    expect(b.totalCost).toBe(a.totalCost);
+    expect(b.issues).toEqual(a.issues);
+  });
+});
+
+describe('cook once', () => {
+  const batched = () => household({ batchMeals: [{ slot: 'dinner', days: ['mon', 'tue', 'wed'] }] });
+
+  it('plans one cooked dinner for the batch days and links its leftovers to it', () => {
+    const { plan } = planFromLibrary(frameFor(batched()), SEED_RECIPES);
+    const cooked = plan.meals.find((m) => m.day === 'mon' && m.slot === 'dinner')!;
+    expect(cooked.ingredients.length).toBeGreaterThan(0);
+    expect(cooked.makesLeftoversFor).toEqual(['tue-dinner', 'wed-dinner']);
+    for (const day of ['tue', 'wed']) {
+      const left = plan.meals.find((m) => m.day === day && m.slot === 'dinner')!;
+      expect(left).toMatchObject({ name: cooked.name, usesLeftoversFrom: 'mon-dinner', ingredients: [], steps: [] });
+    }
+  });
+
+  it('cooks for every portion across the batch days', () => {
+    const { plan } = planFromLibrary(frameFor(batched()), SEED_RECIPES);
+    const cooked = plan.meals.find((m) => m.day === 'mon' && m.slot === 'dinner')!;
+    const recipe = recipeNamed(cooked.name);
+    // Two eaters on each of three days: six portions.
+    for (const line of recipe.ingredients.filter((l) => l.role !== 'optional')) {
+      const planned = cooked.ingredients.find((i) => i.ingredientId === line.ingredientId)!;
+      expect(planned.qty).toBeCloseTo(line.qtyPerServing * 6, 5);
+    }
+  });
+
+  it('passes the validator with no batch error', () => {
+    const frame = frameFor(batched());
+    const { plan } = planFromLibrary(frame, SEED_RECIPES);
+    const issues = validate(plan, validationContext(frame));
+    expect(issues.filter((i) => i.check === 'batch' && i.severity === 'error')).toEqual([]);
+  });
+});
+
+describe('a cell nothing fits', () => {
+  it('is left unplanned, with a warning that says why', () => {
+    // Five active minutes is not enough for any dinner in the library on Monday.
+    const h = household({ timeCaps: { mon: { dinner: 5 } } });
+    const frame = frameFor(h);
+    const { plan } = planFromLibrary(frame, SEED_RECIPES);
+    expect(plan.meals.find((m: PlannedMeal) => m.day === 'mon' && m.slot === 'dinner')).toBeUndefined();
+    const gap = plan.issues.find((i) => i.message.includes('Monday dinner'));
+    expect(gap).toMatchObject({ check: 'slot-coverage', severity: 'warning' });
+    expect(gap!.message).toContain('time cap');
+    expect(errorsOf(plan).filter((i) => i.check === 'slot-coverage')).toEqual([]);
+  });
+});
+
+describe('the result', () => {
+  it('plans a typical two-person week with no errors, under budget, in under two seconds', () => {
+    const frame = frameFor(household());
+    const started = Date.now();
+    const result = planFromLibrary(frame, SEED_RECIPES);
+    const elapsed = Date.now() - started;
+    expect(elapsed).toBeLessThan(2000);
+    expect(result.ms).toBeLessThan(2000);
+    expect(result.plan.meals.length).toBe(frame.cells.length);
+    expect(errorsOf(result.plan)).toEqual([]);
+    expect(result.plan.totalCost).toBeLessThanOrEqual(REQUEST.budget);
+    expect(result.considered).toBeGreaterThan(0);
+    expect(result.considered).toBeLessThanOrEqual(SEED_RECIPES.length);
+  });
+
+  it('scales a meal to its headcount, guests included', () => {
+    const request: PlanRequest = { ...REQUEST, overrides: [{ day: 'sat', slot: 'dinner', headcount: 4 }] };
+    const { plan } = planFromLibrary(frameFor(household(), request), SEED_RECIPES);
+    const dinner = plan.meals.find((m) => m.day === 'sat' && m.slot === 'dinner')!;
+    expect(dinner.eaters).toHaveLength(4);
+    const recipe = recipeNamed(dinner.name);
+    for (const line of recipe.ingredients.filter((l) => l.role !== 'optional')) {
+      const planned = dinner.ingredients.find((i) => i.ingredientId === line.ingredientId)!;
+      expect(planned.qty).toBeCloseTo(line.qtyPerServing * 4, 5);
+    }
+  });
+});
+
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri'] as const;
+
+describe('fixed meals', () => {
+  // A fixed breakfast on weekdays, for the given people. Its cells are left to the fixed meal, as the Claude path does.
+  const withFixed = (personIds: string[]) =>
+    household({
+      fixedMeals: [{ id: 'oats', name: 'Batch oats', personIds, days: [...WEEKDAYS], slot: 'breakfast', ingredients: [], active: true }],
+    });
+
+  it('plans no meal in a cell that its fixed meal covers for everyone eating it', () => {
+    const { plan } = planFromLibrary(frameFor(withFixed(['ana', 'ben'])), SEED_RECIPES);
+    const fixedCells = plan.meals.filter((m) => m.slot === 'breakfast' && (WEEKDAYS as readonly string[]).includes(m.day));
+    expect(fixedCells).toEqual([]);
+    expect(plan.fixedMeals.filter((f) => f.slot === 'breakfast')).toHaveLength(WEEKDAYS.length);
+    expect(errorsOf(plan)).toEqual([]);
+  });
+
+  it('plans the cell for the people a fixed meal does not cover, as the Claude path does', () => {
+    const frame = frameFor(withFixed(['ana']));
+    const { plan } = planFromLibrary(frame, SEED_RECIPES);
+    const monday = plan.meals.find((m) => m.day === 'mon' && m.slot === 'breakfast')!;
+    expect(monday.eaters).toEqual(['ben']);
+    expect(errorsOf(plan)).toEqual([]);
+  });
+});
+
+describe('ingredient cravings', () => {
+  // The validator's minimum: an ingredient craving must feature in a share of the week's dinners.
+  const cravingErrors = (frame: WeekFrame, plan: MealPlan) =>
+    validate(plan, validationContext(frame)).filter((i) => i.check === 'cravings' && i.severity === 'error');
+
+  it('reaches the dinner minimum for two cravings in one week', () => {
+    const frame = frameFor(household(), { ...REQUEST, cravings: ['chicken', 'pork'] });
+    const { plan } = planFromLibrary(frame, SEED_RECIPES);
+    expect(cravingErrors(frame, plan)).toEqual([]);
+  });
+
+  it('reaches the minimum when only three dinners are eaten', () => {
+    const overrides = ['mon', 'tue', 'wed', 'thu'].map((day) => ({ day: day as 'mon', slot: 'dinner' as const, eatingOut: true }));
+    const frame = frameFor(household(), { ...REQUEST, cravings: ['chicken'], overrides });
+    const { plan } = planFromLibrary(frame, SEED_RECIPES);
+    expect(plan.meals.filter((m) => m.slot === 'dinner')).toHaveLength(3);
+    expect(cravingErrors(frame, plan)).toEqual([]);
+  });
+});

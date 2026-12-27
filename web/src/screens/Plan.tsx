@@ -24,6 +24,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { FixedMealMenu, type FixedChoice } from '../components/FixedMealMenu';
 import { QUICK, SlotGrid, type SlotCellView, type SlotHeaderView } from '../components/SlotGrid';
 import { Spinner } from '../components/Spinner';
+import { LibraryPreviewButton } from '../components/LibraryPreview';
 import { addBtn, chipBase, ctaBtn, eyebrow, fieldCls, removeIconBtn, secondaryBtn } from '../components/ui';
 import { DAY_SHORT, SLOT_LABEL } from '../lib/labels';
 import { formatTimeCap, spokenCap } from '../lib/timeCaps';
@@ -465,6 +466,8 @@ export default function Plan() {
         {generateError && (
           <p className="mt-3 rounded-lg border border-warn px-4 py-3 text-sm text-warnLight">{generateError}</p>
         )}
+        {/* Admins only: a preview of the week from the recipe library. Nothing is saved. */}
+        <LibraryPreviewButton weekOf={weekOf} hasPlan={hasPlan === true} />
       </div>
     </Page>
   );
