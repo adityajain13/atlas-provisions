@@ -694,3 +694,38 @@ export async function createSyncKey(label: string): Promise<{ id: string; label:
 export async function revokeSyncKey(id: string): Promise<void> {
   await ensureOk(await authFetch(`${BASE}/sync-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
+
+/** The stored recipes per status: what the planner may use (approved), what waits for review (pending), and rejected. */
+export type RecipeCounts = Record<'approved' | 'pending' | 'rejected', number>;
+
+/** Admins only. Counts every stored row, so the library's size is not capped by the list limit. */
+export async function getRecipeCounts(): Promise<RecipeCounts> {
+  return json(await authFetch(`${BASE}/recipes/counts`), (raw) => raw as RecipeCounts);
+}
+
+/** One recipe's outcome in an import. `index` is its place in the batch that was sent. */
+export interface RecipeImportOutcome {
+  index: number;
+  id: string | null;
+  version: number | null;
+  ok: boolean;
+  problems: string[];
+}
+
+export interface RecipeImportResponse {
+  status: 'pending' | 'approved';
+  saved: number;
+  results: RecipeImportOutcome[];
+}
+
+/** Stores a batch of recipes (at most 500) with one status. Admins only. Invalid recipes are reported, not stored. */
+export async function importRecipes(status: 'pending' | 'approved', recipes: unknown[]): Promise<RecipeImportResponse> {
+  return json(
+    await authFetch(`${BASE}/recipes/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, recipes }),
+    }),
+    (raw) => raw as RecipeImportResponse,
+  );
+}

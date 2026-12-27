@@ -8,7 +8,7 @@ import type { AuthMiddlewareEnv, SessionVars } from './authMiddleware';
 import { estimatedPricesIssue, planInputs } from './planner/inputs';
 import { weekFrame } from './planner/run';
 import { planFromLibrary } from './library/optimize';
-import { listRecipeRows, loadRecipes, upsertRecipes } from './recipes';
+import { countRecipeRows, listRecipeRows, loadRecipes, upsertRecipes } from './recipes';
 
 export const recipeRoutes = new Hono<{ Bindings: AuthMiddlewareEnv; Variables: SessionVars }>();
 
@@ -28,6 +28,12 @@ recipeRoutes.get('/recipes', async (c) => {
   const status = c.req.query('status') ?? 'approved';
   if (!isStatus(status)) return c.text(`status must be one of ${RECIPE_STATUSES.join(', ')}`, 400);
   return c.json({ status, recipes: await listRecipeRows(c.env.DB, status) });
+});
+
+/** The stored rows per status, without the rows themselves, so the count is not capped by the list limit. */
+recipeRoutes.get('/recipes/counts', async (c) => {
+  if (!(await isAdmin(c.env.DB, c.env, c.get('email')))) return c.text(NOT_ADMIN, 403);
+  return c.json(await countRecipeRows(c.env.DB));
 });
 
 recipeRoutes.post('/recipes/import', async (c) => {

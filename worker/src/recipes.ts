@@ -1,6 +1,6 @@
 // The recipe library. Approved recipes stored in D1 override the seed set in shared on the same id. Loaded once per
 // isolate and kept for ten minutes. Imports are checked with the schema and the shared rules before anything is stored.
-import { RecipeSchema, checkRecipe, type Recipe, type RecipeStatus } from '@provisions/shared';
+import { RECIPE_STATUSES, RecipeSchema, checkRecipe, type Recipe, type RecipeStatus } from '@provisions/shared';
 // The seed set is read by path, so the web bundle, which imports the shared index, does not carry it.
 import { SEED_RECIPES } from '@provisions/shared/src/recipes/seed';
 
@@ -62,6 +62,18 @@ export async function listRecipeRows(db: D1Database, status: RecipeStatus, limit
     rows.push({ id: row.id, version: row.version, status: row.status, source: row.source, updatedAt: row.updated_at, recipe });
   }
   return rows;
+}
+
+/** How many stored rows each status holds. Every status is in the answer, at zero when no row has it. */
+export async function countRecipeRows(db: D1Database): Promise<Record<RecipeStatus, number>> {
+  const { results } = await db
+    .prepare('SELECT status, COUNT(*) AS n FROM recipes GROUP BY status')
+    .all<{ status: string; n: number }>();
+  const counts = Object.fromEntries(RECIPE_STATUSES.map((s) => [s, 0])) as Record<RecipeStatus, number>;
+  for (const row of results) {
+    if ((RECIPE_STATUSES as readonly string[]).includes(row.status)) counts[row.status as RecipeStatus] = row.n;
+  }
+  return counts;
 }
 
 export interface RecipeImportResult {

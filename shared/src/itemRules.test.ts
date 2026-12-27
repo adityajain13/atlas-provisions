@@ -6,8 +6,8 @@ import { alwaysBuyId, blockedIds, expandRule, nameHasWord } from './itemRules';
 const withProtein = (tag: string) => INGREDIENTS.filter((i) => i.protein === tag).map((i) => i.id);
 
 describe('expandRule: the household terms', () => {
-  it('beef covers every beef-tagged ingredient and nothing else', () => {
-    expect(expandRule('beef')).toEqual(['ground-beef', 'beef-stewing-cubes', 'sirloin-steak']);
+  it('beef covers every beef-tagged ingredient and the beef stock its name also finds, and nothing else', () => {
+    expect(expandRule('beef')).toEqual(['ground-beef', 'beef-stewing-cubes', 'sirloin-steak', 'beef-stock']);
   });
 
   it('pork covers every pork-tagged ingredient, sausage and deli pork included', () => {
@@ -81,7 +81,7 @@ describe('blockedIds', () => {
   });
 
   it('leaves out the ingredients the household un-ticked', () => {
-    expect(blockedIds({ name: 'beef', except: ['sirloin-steak'] })).toEqual(['ground-beef', 'beef-stewing-cubes']);
+    expect(blockedIds({ name: 'beef', except: ['sirloin-steak'] })).toEqual(['ground-beef', 'beef-stewing-cubes', 'beef-stock']);
   });
 
   it('ignores except ids that are not in the expansion', () => {

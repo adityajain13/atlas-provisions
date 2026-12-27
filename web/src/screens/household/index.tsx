@@ -22,6 +22,7 @@ import { LearnedSection } from './LearnedSection';
 import { MembersSection } from './MembersSection';
 import { PeopleSection } from './PeopleSection';
 import { PhoneAppSection } from './PhoneAppSection';
+import { RecipeLibrarySection } from './RecipeLibrarySection';
 import { RecipeStepsSection } from './RecipeStepsSection';
 import { PrepSection, ScheduleSection } from './ScheduleSection';
 import { CookOnceSection } from './CookOnceSection';
@@ -184,6 +185,7 @@ function HouseholdGroup() {
 
       <MembersSection />
       <AccessSection />
+      <RecipeLibrarySection />
       <PhoneAppSection />
 
       <div className="mt-10 border-t border-line pt-4 lg:hidden">

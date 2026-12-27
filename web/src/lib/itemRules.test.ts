@@ -28,7 +28,7 @@ describe('neverExpansion', () => {
   it('marks an un-ticked ingredient as not blocked', () => {
     const rows = neverExpansion({ name: 'beef', except: ['sirloin-steak'] });
     expect(rows.find((r) => r.id === 'sirloin-steak')).toMatchObject({ blocked: false });
-    expect(rows.filter((r) => r.blocked).map((r) => r.id)).toEqual(['ground-beef', 'beef-stewing-cubes']);
+    expect(rows.filter((r) => r.blocked).map((r) => r.id)).toEqual(['ground-beef', 'beef-stewing-cubes', 'beef-stock']);
   });
 
   it('is empty for a name that matches nothing, which the inset explains', () => {

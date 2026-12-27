@@ -105,6 +105,34 @@ describe('importing and listing recipes, admins only', () => {
   });
 });
 
+describe('counting the library by status, admins only', () => {
+  it('counts each status for an admin, with rejected rows counted too', async () => {
+    const { raw, env, cookies } = await setup([ADMIN], ENV);
+    await importRecipes(cookies[ADMIN]!, env, { status: 'approved', recipes: [fresh('count-a'), fresh('count-b')] });
+    await importRecipes(cookies[ADMIN]!, env, { status: 'pending', recipes: [fresh('count-c')] });
+    raw
+      .prepare('INSERT INTO recipes (id, version, data, status, source, updated_at) VALUES (?, ?, ?, ?, NULL, ?)')
+      .run('count-d', 1, JSON.stringify(fresh('count-d')), 'rejected', '2026-11-01T09:00:00.000Z');
+
+    const res = await call(`${API}/recipes/counts`, { headers: { cookie: cookies[ADMIN]! } }, env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ approved: 2, pending: 1, rejected: 1 });
+  });
+
+  it('reports zero for every status on an empty library', async () => {
+    const { env, cookies } = await setup([ADMIN], ENV);
+    const res = await call(`${API}/recipes/counts`, { headers: { cookie: cookies[ADMIN]! } }, env);
+    expect(await res.json()).toEqual({ approved: 0, pending: 0, rejected: 0 });
+  });
+
+  it('refuses a signed-in member who is not an admin', async () => {
+    const { raw, env, cookies } = await setup([ADMIN, MEMBER], ENV);
+    allow(raw, MEMBER);
+    const res = await call(`${API}/recipes/counts`, { headers: { cookie: cookies[MEMBER]! } }, env);
+    expect(res.status).toBe(403);
+  });
+});
+
 describe('the library the planner reads', () => {
   it('is the seed set when D1 holds no recipes', async () => {
     const { DB } = await setup([ADMIN], ENV);
