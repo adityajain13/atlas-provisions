@@ -6,6 +6,7 @@ import { useSaveStatus } from '../../components/SaveStatus';
 import { useConfirmChoice } from '../../components/ConfirmDialog';
 import { Section } from '../../components/Section';
 import { addBtn, eyebrow, fieldCls, removeIconBtn } from '../../components/ui';
+import { SaveLabel, useSaveState } from '../../components/motion';
 
 import { ERROR_TEXT } from './ui';
 
@@ -27,6 +28,7 @@ export function AccessSection() {
   const [sendEmail, setSendEmail] = useState(true);
   const [note, setNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const giveSave = useSaveState();
 
   const load = useCallback(() => {
     getAccess()
@@ -62,7 +64,8 @@ export function AccessSection() {
     setActionError(null);
     setNote(null);
     try {
-      const result = await track(giveAccess(email, sendEmail));
+      const result = await giveSave.run(() => track(giveAccess(email, sendEmail)));
+      if (!result) return; // a save is already running
       setNote(accessOutcome(result.entry.email, sendEmail, result.emailed));
       setAddText('');
       load();
@@ -158,7 +161,7 @@ export function AccessSection() {
               }}
             />
             <button type="submit" className={addBtn} disabled={addText.trim() === ''}>
-              Give access
+              <SaveLabel state={giveSave.state}>Give access</SaveLabel>
             </button>
           </span>
         </label>

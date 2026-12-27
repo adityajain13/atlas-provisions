@@ -201,8 +201,9 @@ export function Disclosure({
       ? "my-2 rounded-xl border border-line bg-surface"
       : "border-b border-line";
 
+  // An open row is a card, so it takes the cursor glow on a desktop (index.css, "Motion").
   return (
-    <div className={rootCls}>
+    <div className={rootCls} {...(open && !compact ? { "data-glow": "" } : {})}>
       {lead ? (
         <div className="flex items-center pl-2">
           {lead}

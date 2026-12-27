@@ -144,7 +144,7 @@ export default function Pantry() {
     : 'Loading…';
 
   return (
-    <Page>
+    <Page drift>
       <div className="lg:flex lg:items-start lg:justify-between lg:gap-10">
         <div className="min-w-0 lg:flex-1">
           <Header title="Pantry" subtitle={subtitle} status={<SaveStatus />} />

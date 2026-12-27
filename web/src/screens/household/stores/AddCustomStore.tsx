@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { type Store } from '@provisions/shared';
 import { addBtn, fieldCls } from '../../../components/ui';
+import { SaveLabel, shake, useSaveState } from '../../../components/motion';
 import { addCustomStore } from '../../../lib/stores';
 
 import { type StoresUpdate, ERROR_TEXT } from '../ui';
@@ -18,19 +19,24 @@ export function AddCustomStore({
   const [flipp, setFlipp] = useState('');
   const [where, setWhere] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const save = useSaveState();
 
   function add(e: FormEvent) {
     e.preventDefault();
     const result = addCustomStore(stores, name, flipp, where);
     if (!result.ok) {
       setError(result.error);
+      shake(nameRef.current);
       return;
     }
     const store = result.store;
-    change((list) => {
-      const again = addCustomStore(list, name, flipp, where);
-      return again.ok && again.store.id === store.id ? [...list, again.store] : list;
-    });
+    void save.run(() =>
+      change((list) => {
+        const again = addCustomStore(list, name, flipp, where);
+        return again.ok && again.store.id === store.id ? [...list, again.store] : list;
+      }),
+    );
     onAdded(`Added ${store.name}`);
     setName('');
     setFlipp('');
@@ -42,6 +48,7 @@ export function AddCustomStore({
     <form onSubmit={add} noValidate className="mt-3">
       <div className="flex flex-col gap-2">
         <input
+          ref={nameRef}
           className={fieldCls}
           placeholder="Store name"
           aria-label="Store name"
@@ -71,7 +78,7 @@ export function AddCustomStore({
         />
         <div>
           <button type="submit" className={addBtn}>
-            Add
+            <SaveLabel state={save.state}>Add</SaveLabel>
           </button>
         </div>
       </div>

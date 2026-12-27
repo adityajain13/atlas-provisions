@@ -212,6 +212,28 @@ badges and legend squares. Bars are rounded at both ends.
   - A desktop popover that is anchored to a grid cell is not a sheet. It closes on scroll and does not lock the page.
 - **Focus:** a 2px herb outline, offset 2px. Motion is off when the device asks for reduced motion.
 
+## Motion
+
+Motion gives feedback and never decorates a number. Every piece is off, or reduced to nothing, when the device asks for
+less motion. The code is `web/src/components/motion.tsx` (hooks and components), `web/src/components/ProduceDrift.tsx`
+and the "Motion" section of `web/src/index.css`.
+
+- **Press:** the shared button classes in `ui.ts` shrink to 97% while pressed.
+- **Switches:** a flipped switch springs (a dip, an overshoot, then rest). One listener in `installMotion()` covers all of them.
+- **Saves:** a save shows a spinner while it runs, then a tick for 1.2 s, then the label again (`useSaveState`, `SaveLabel`).
+  A failed save goes straight back to the label and shows its error. A save started during the tick starts at once.
+- **Shake:** a field that fails validation shakes once with a red outline (`shake`). Shake on submit, or on blur for a
+  field that is still wrong. Never on every key.
+- **Totals:** a figure that changes rolls to its new value (`CountUp`, money through `dollars`). The week's spending, the
+  over-budget amount and the shopping list totals roll.
+- **Shopping list:** a checked item's strike-through draws across, and its name fades to the done colour.
+- **Open rows:** a Disclosure opens and closes by its height.
+- **Cursor glow (desktop only):** an open card or a tip takes a faint herb glow under the cursor (`data-glow`, 7%).
+  Touch screens never run it.
+- **Produce drift:** faint stroke drawings of produce and herbs sit in one fixed layer behind the Week, List, Pantry and
+  Household screens (`Page drift`). The layer is 7% opacity, moves only by transform over 200 s, and takes no pointer
+  events. It is never inside a dialog or a sheet, and text never sits on it.
+
 ## Provisions specifics
 
 These are in Atlas Provisions and not in Atlas Finances.

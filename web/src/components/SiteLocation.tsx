@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SITE_BANNER_NAMES, siteBannerOf, type Store } from '@provisions/shared';
 import { errorMessage, type SiteLocationOption } from '../api';
 import { eyebrow, fieldCls, linkBtn, secondaryBtn } from './ui';
+import { SaveLabel, shake, useSaveState } from './motion';
 
 type StoresUpdate = (fn: (stores: Store[]) => Store[]) => void;
 
@@ -61,6 +62,8 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
   const [numberOpen, setNumberOpen] = useState(false);
   const [number, setNumber] = useState('');
   const [numberError, setNumberError] = useState<string | null>(null);
+  const numberRef = useRef<HTMLInputElement>(null);
+  const numberSave = useSaveState();
   const query = text.trim();
   // The search is open until a location is picked: when the store has none yet, or when it is being changed.
   const choosing = s.siteStore === undefined || editing;
@@ -133,9 +136,12 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
     const storeId = storeNumberOf(number);
     if (storeId === null) {
       setNumberError('Enter the 4-digit store number, such as 1234.');
+      shake(numberRef.current);
       return;
     }
-    change((list) => list.map((x) => (x.id === s.id ? { ...x, siteStore: { banner: banner!, storeId, label: `Store ${storeId}` } } : x)));
+    void numberSave.run(() =>
+      change((list) => list.map((x) => (x.id === s.id ? { ...x, siteStore: { banner: banner!, storeId, label: `Store ${storeId}` } } : x))),
+    );
     resetSearch();
   }
 
@@ -231,6 +237,7 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
               </label>
               <div className="mt-2 flex gap-2">
                 <input
+                  ref={numberRef}
                   id={numberId}
                   type="text"
                   inputMode="numeric"
@@ -247,7 +254,7 @@ export function RegularPriceLocation({ store: s, change, near = '' }: { store: S
                   }}
                 />
                 <button type="button" onClick={saveNumber} className={`${secondaryBtn} shrink-0`}>
-                  Save
+                  <SaveLabel state={numberSave.state}>Save</SaveLabel>
                 </button>
               </div>
               <p id={helpId} className="mt-2 text-xs text-muted">

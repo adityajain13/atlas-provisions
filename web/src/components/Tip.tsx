@@ -6,7 +6,7 @@ export function Tip({ id, children }: { id: string; children: string }) {
   const [hidden, setHidden] = useState(() => isTipDismissed(id));
   if (hidden) return null;
   return (
-    <div className="mt-6 flex items-center gap-3 rounded-2xl border border-line bg-surface py-1 pl-4 pr-1">
+    <div data-glow="" className="mt-6 flex items-center gap-3 rounded-2xl border border-line bg-surface py-1 pl-4 pr-1">
       <p className="min-w-0 flex-1 py-2.5 text-sm leading-normal text-muted">{children}</p>
       <button
         type="button"

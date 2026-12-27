@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Tip } from '../components/Tip';
+import { shake } from '../components/motion';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   DAYS,
@@ -64,6 +65,7 @@ export default function Plan() {
   const [generating, setGenerating] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const budgetRef = useRef<HTMLInputElement>(null);
   const { track } = useSaveStatus();
   // Inputs are not saved until the plan is generated, so the pill says so.
   useSaveScope('plan', household !== null);
@@ -168,6 +170,7 @@ export default function Plan() {
     const budgetNumber = Number(budgetValue);
     if (!Number.isFinite(budgetNumber) || budgetNumber < 1 || budgetNumber > 2000) {
       setGenerateError('Budget must be between $1 and $2,000.');
+      shake(budgetRef.current);
       return;
     }
     if (hasPlan) {
@@ -279,6 +282,7 @@ export default function Plan() {
           <div className="flex items-baseline gap-1 border-b border-line pb-2">
             <span className="text-4xl font-semibold tabular-nums text-muted">$</span>
             <input
+              ref={budgetRef}
               type="number"
               inputMode="decimal"
               min={0}

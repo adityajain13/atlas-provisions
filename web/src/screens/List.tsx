@@ -5,6 +5,7 @@ import { errorMessage, getPlan, relistPlan } from '../api';
 import { Header } from '../components/Header';
 import { NoPlan } from '../components/NoPlan';
 import { Page } from '../components/Page';
+import { CountUp, dollars } from '../components/motion';
 import { SaveStatus, useSaveScope, useSaveStatus } from '../components/SaveStatus';
 import WeekSwitcher from '../components/WeekSwitcher';
 import { useViewedWeek, viewWindow } from '../lib/week';
@@ -67,7 +68,7 @@ function ListScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
   if (state.status === 'loading') {
     return (
-      <Page>
+      <Page drift>
         <Header title="Shopping list" />
         {switcher}
         <p className="mt-10 text-sm text-muted">Loading&hellip;</p>
@@ -77,7 +78,7 @@ function ListScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
   if (state.status === 'none') {
     return (
-      <Page>
+      <Page drift>
         <Header title="Shopping list" />
         {switcher}
         <NoPlan weekOf={weekOf} current={current} />
@@ -87,7 +88,7 @@ function ListScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
   if (state.status === 'error') {
     return (
-      <Page>
+      <Page drift>
         <Header title="Shopping list" />
         {switcher}
         <p className="mt-10 text-sm text-muted">Could not load this week&apos;s plan: {state.error}</p>
@@ -142,9 +143,13 @@ function ListBody({
   const total = items.reduce((sum, i) => sum + i.price, 0);
 
   return (
-    <Page>
+    <Page drift>
       <Header
-        subtitle={`${stores.length} stores · ${items.length} items · $${total.toFixed(2)}`}
+        subtitle={
+          <>
+            {stores.length} stores · {items.length} items · <CountUp value={total} format={dollars} />
+          </>
+        }
         title="Shopping list"
         status={<SaveStatus />}
       />
@@ -175,7 +180,9 @@ function ListBody({
           <section key={store} className="mt-10 border-t border-line pt-4 lg:mt-14 lg:first:mt-0">
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="font-display font-semibold tracking-tight text-paper text-2xl">{store}</h2>
-              <span className="text-sm text-muted">${subtotal.toFixed(2)}</span>
+              <span className="text-sm text-muted">
+                <CountUp value={subtotal} format={dollars} />
+              </span>
             </div>
 
             <div className="lg:columns-2 lg:gap-x-10 2xl:columns-3">
@@ -230,7 +237,7 @@ function ListRow({
       <label className="flex min-h-[56px] items-center gap-3 border-b border-line py-2">
         <input type="checkbox" className="h-5 w-5 shrink-0" checked={done} onChange={onToggle} />
         <span className="min-w-0 flex-1">
-          <span className={`block text-base ${done ? 'text-faint line-through' : 'text-paper'}`}>
+          <span data-done={done} className={`motion-strike block w-fit max-w-full text-base ${done ? 'text-faint' : 'text-paper'}`}>
             {item.name}
             {item.qty && <span className="ml-2 text-sm text-muted">{item.qty}</span>}
           </span>

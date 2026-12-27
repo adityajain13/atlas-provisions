@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { addBtn, eyebrow, fieldCls } from './ui';
+import { shake } from './motion';
 import { hasMoreBelow } from '../lib/timeCaps';
 import { useScrollLock } from './scrollLock';
 
@@ -142,6 +143,7 @@ export function SlotMenu({ title, label, subtitle, items, custom, anchor, deskto
     const result = custom.parse(customText);
     if (!result.ok) {
       setCustomError(result.error);
+      shake(customRef.current);
       return;
     }
     onPick(String(result.value));

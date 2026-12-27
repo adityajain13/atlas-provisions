@@ -55,7 +55,7 @@ function HouseholdPage({ group }: { group: GroupKey | undefined }) {
   const shown: GroupKey = group ?? DEFAULT_GROUP;
 
   return (
-    <Page>
+    <Page drift>
       <Header
         title={group ? GROUP_TITLES[group] : 'Household'}
         status={<SaveStatus />}

@@ -40,6 +40,7 @@ import NoticeToast from '../components/NoticeToast';
 import { guestsLine, leftoversQuestion, markLabel, mergeStatus, mealLabel, nextDinnerAfter, pantryAddedMessage, pantryChoices, useUpNote, guestSwapNote, type PantryChoice } from '../lib/mealStatus';
 import { Header } from '../components/Header';
 import { Page } from '../components/Page';
+import { CountUp, dollars } from '../components/motion';
 import { PrepBoard, PrepToday } from '../components/PrepArticle';
 import { prepAnchor, stepsOnDay } from '../lib/prepView';
 import MealDetail, { RATING_OPTIONS, TAG_TONE } from '../components/MealDetail';
@@ -221,7 +222,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
   if (source.status === 'loading') {
     return (
-      <Page>
+      <Page drift>
         <Header title="Your week" />
         <div className="mt-6">{switcher}</div>
         <p className="mt-10 text-sm text-muted">Loading&hellip;</p>
@@ -231,7 +232,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
 
   if (source.status !== 'plan') {
     return (
-      <Page>
+      <Page drift>
         <Header title="Your week" />
         <div className="mt-6">{switcher}</div>
         {source.status === 'error' ? (
@@ -615,7 +616,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     ) : null;
 
   return (
-    <Page>
+    <Page drift>
       {/* Phone layout. Unchanged below 1024px. */}
       <div className="lg:hidden">
         <Header
@@ -1059,15 +1060,17 @@ function BudgetBlock({ week, pct, timing, className = '' }: { week: ViewWeek; pc
     <div className={`border-y border-line py-4 ${className}`}>
       <div className="flex flex-wrap items-baseline gap-x-1.5">
         <span className={`whitespace-nowrap text-3xl font-semibold tabular-nums ${over ? 'text-warnLight' : 'text-paper'}`}>
-          ${week.spent.toFixed(2)}
+          <CountUp value={week.spent} format={dollars} />
         </span>
         <span className="whitespace-nowrap text-sm text-muted">of ${week.budget}</span>
         {over && (
-          <span className="whitespace-nowrap text-sm text-warnLight">over by ${(week.spent - week.budget).toFixed(2)}</span>
+          <span className="whitespace-nowrap text-sm text-warnLight">
+            over by <CountUp value={week.spent - week.budget} format={dollars} />
+          </span>
         )}
       </div>
       <div className="mt-3 h-1 w-full rounded-full bg-line" aria-hidden="true">
-        <div className={`h-1 rounded-full ${over ? 'bg-warn' : 'bg-herb'}`} style={{ width: `${pct}%` }} />
+        <div className={`h-1 rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${over ? 'bg-warn' : 'bg-herb'}`} style={{ width: `${pct}%` }} />
       </div>
       {timing && <p className="mt-3 text-xs text-muted">{timing}</p>}
       {n > 0 && (

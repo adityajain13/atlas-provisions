@@ -12,6 +12,7 @@ import { FlyerRefresh } from '../../components/FlyerRefresh';
 import { SitePrices } from '../../components/SitePrices';
 import { Section } from '../../components/Section';
 import { eyebrow, fieldCls, linkBtn } from '../../components/ui';
+import { shake } from '../../components/motion';
 import {
   clampMaxStores,
   dropIndex,
@@ -311,6 +312,10 @@ function PostalCodeField({ h, update }: { h: Household; update: Update }) {
         autoComplete="postal-code"
         aria-invalid={invalid}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={(e) => {
+          // A code left incomplete shakes once it loses focus, not on every key.
+          if (invalid) shake(e.currentTarget);
+        }}
       />
       <span className="mt-2 block text-xs text-muted">Used to find flyers near you.</span>
       {invalid && <span className={`mt-1 block text-xs ${ERROR_TEXT}`}>Enter a Canadian postal code or a US ZIP code</span>}

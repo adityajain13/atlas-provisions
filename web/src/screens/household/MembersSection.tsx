@@ -14,6 +14,7 @@ import { inviteOutcome, leaveCopy, roleLabel } from '../../lib/members';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Section } from '../../components/Section';
 import { addBtn, eyebrow, fieldCls, linkBtn, removeIconBtn } from '../../components/ui';
+import { SaveLabel, useSaveState } from '../../components/motion';
 
 import { ERROR_TEXT } from './ui';
 
@@ -33,6 +34,7 @@ export function MembersSection() {
   const [inviteText, setInviteText] = useState('');
   const [inviteNote, setInviteNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const inviteSave = useSaveState();
 
   const load = useCallback(() => {
     getMembers()
@@ -91,7 +93,8 @@ export function MembersSection() {
     if (!email) return;
     setActionError(null);
     try {
-      const result = await inviteMember(email);
+      const result = await inviteSave.run(() => inviteMember(email));
+      if (!result) return; // a save is already running
       setInviteNote(inviteOutcome(result.invite.email, result.emailed));
       setInviteText('');
       load();
@@ -226,7 +229,7 @@ export function MembersSection() {
                 }}
               />
               <button type="submit" className={addBtn} disabled={inviteText.trim() === ''}>
-                Invite
+                <SaveLabel state={inviteSave.state}>Invite</SaveLabel>
               </button>
             </span>
           </label>
