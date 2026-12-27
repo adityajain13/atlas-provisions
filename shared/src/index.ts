@@ -15,6 +15,7 @@ import { FoodFormSchema } from './forms';
 import { CUISINE_LEVELS, DEFAULT_ON_HAND, defaultCuisines } from './cuisines';
 import { canonicalPostalCode } from './region';
 import { BatchMealSchema, uniqueBatchSlots } from './batch';
+import { DEFAULT_EQUIPMENT } from './equipment';
 export {
   DAYS,
   SLOTS,
@@ -52,21 +53,7 @@ export const ALLERGEN_PRESETS: string[] = [
   'sesame',
 ];
 
-export const DEFAULT_EQUIPMENT: string[] = [
-  'Oven',
-  'Stovetop',
-  'Microwave',
-  'Air fryer',
-  'Instant Pot',
-  'Slow cooker',
-  'Rice cooker',
-  'Blender',
-  'Food processor',
-  'Stand mixer',
-  'Grill / BBQ',
-  'Toaster oven',
-  'Sous vide',
-];
+export { DEFAULT_EQUIPMENT } from './equipment';
 
 export const VARIETY_RULES = [
   { key: 'noRepeatProteinConsecutive', label: 'No same protein two days in a row' },
@@ -316,3 +303,5 @@ export * from './tntBookmarklet';
 export * from './cuisines';
 export * from './stepEdits';
 export * from './batch';
+export * from './recipes/types';
+export * from './recipes/check';

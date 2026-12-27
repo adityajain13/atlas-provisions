@@ -1,0 +1,155 @@
+// The recipe library: admins import and list recipes; everyone else is refused. Invalid recipes come back with their
+// problems and are not stored. Approved rows in D1 override the seed set, and the library is cached for ten minutes.
+// The real Worker app on a real in-memory database. No network.
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { DatabaseSync } from 'node:sqlite';
+import { type Recipe } from '@provisions/shared';
+import { SEED_RECIPES } from '@provisions/shared/src/recipes/seed';
+import { clearRecipeCache, loadRecipes } from './recipes';
+import { API, call, count, json, setup } from './testing/app';
+
+const ADMIN = 'admin@example.com';
+const MEMBER = 'member@example.com';
+const ENV = { ADMIN_EMAILS: ADMIN, ALLOWED_EMAILS: '' };
+
+const dal = SEED_RECIPES.find((r) => r.id === 'dal-tadka')!;
+
+/** A recipe that passes every rule, with its own id. */
+const fresh = (id: string, over: Partial<Recipe> = {}): Recipe => ({
+  ...dal,
+  id,
+  name: `Recipe ${id}`,
+  ...over,
+});
+
+const allow = (raw: DatabaseSync, email: string) =>
+  raw.prepare('INSERT INTO allowed_emails (email, added_by, added_at, note) VALUES (?, ?, ?, NULL)').run(email, ADMIN, '2026-11-01T09:00:00.000Z');
+
+const importRecipes = (cookie: string, env: unknown, body: unknown) =>
+  call(`${API}/recipes/import`, json('POST', body, cookie), env);
+
+const listRecipes = (cookie: string, env: unknown, status: string) =>
+  call(`${API}/recipes?status=${status}`, { headers: { cookie } }, env);
+
+beforeEach(() => {
+  clearRecipeCache();
+});
+
+describe('importing and listing recipes, admins only', () => {
+  it('lets an admin import a recipe as pending and list it', async () => {
+    const { env, cookies } = await setup([ADMIN, MEMBER], ENV);
+    const res = await importRecipes(cookies[ADMIN]!, env, { status: 'pending', recipes: [fresh('pending-one')] });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { saved: number; results: { ok: boolean; problems: string[] }[] };
+    expect(body.saved).toBe(1);
+    expect(body.results[0]).toMatchObject({ ok: true, problems: [] });
+
+    const list = await listRecipes(cookies[ADMIN]!, env, 'pending');
+    const listed = (await list.json()) as { status: string; recipes: { id: string; status: string; source: string | null }[] };
+    expect(listed.status).toBe('pending');
+    expect(listed.recipes.map((r) => [r.id, r.status])).toEqual([['pending-one', 'pending']]);
+  });
+
+  it('refuses a signed-in member who is not an admin, for import and for the list', async () => {
+    const { raw, env, cookies } = await setup([ADMIN, MEMBER], ENV);
+    allow(raw, MEMBER);
+    const imported = await importRecipes(cookies[MEMBER]!, env, { status: 'approved', recipes: [fresh('sneaky')] });
+    expect(imported.status).toBe(403);
+    const listed = await listRecipes(cookies[MEMBER]!, env, 'approved');
+    expect(listed.status).toBe(403);
+    expect(count(raw, 'recipes')).toBe(0);
+  });
+
+  it('reports a recipe that breaks the rules with its problems, and stores nothing for it', async () => {
+    const { raw, env, cookies } = await setup([ADMIN], ENV);
+    const broken = fresh('bad-unit', {
+      ingredients: [{ ingredientId: 'not-in-catalogue', qtyPerServing: 0.1, role: 'main' }],
+    });
+    const res = await importRecipes(cookies[ADMIN]!, env, { status: 'approved', recipes: [broken, fresh('good-one')] });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      saved: number;
+      results: { id: string; ok: boolean; problems: string[] }[];
+    };
+    expect(body.saved).toBe(1);
+    expect(body.results[0]).toMatchObject({ id: 'bad-unit', ok: false });
+    expect(body.results[0]!.problems).toContain('unknown ingredient "not-in-catalogue"');
+    expect(body.results[1]).toMatchObject({ id: 'good-one', ok: true });
+    expect(count(raw, 'recipes', 'id = ?', 'bad-unit')).toBe(0);
+    expect(count(raw, 'recipes', 'id = ?', 'good-one')).toBe(1);
+  });
+
+  it('reports a body that is not a recipe, with the field that failed', async () => {
+    const { env, cookies } = await setup([ADMIN], ENV);
+    const res = await importRecipes(cookies[ADMIN]!, env, { status: 'pending', recipes: [{ id: 'Bad Id' }] });
+    const body = (await res.json()) as { saved: number; results: { ok: boolean; problems: string[] }[] };
+    expect(body.saved).toBe(0);
+    expect(body.results[0]!.ok).toBe(false);
+    expect(body.results[0]!.problems.join(' ')).toMatch(/id: Recipe id must be a lowercase slug/);
+  });
+
+  it('refuses a status other than pending or approved on import, and a list with an unknown status', async () => {
+    const { env, cookies } = await setup([ADMIN], ENV);
+    const rejectedImport = await importRecipes(cookies[ADMIN]!, env, { status: 'rejected', recipes: [] });
+    expect(rejectedImport.status).toBe(400);
+    const badList = await listRecipes(cookies[ADMIN]!, env, 'maybe');
+    expect(badList.status).toBe(400);
+  });
+
+  it('refuses an import of more than 500 recipes', async () => {
+    const { raw, env, cookies } = await setup([ADMIN], ENV);
+    const many = Array.from({ length: 501 }, (_, i) => fresh(`bulk-${i}`));
+    const res = await importRecipes(cookies[ADMIN]!, env, { status: 'pending', recipes: many });
+    expect(res.status).toBe(400);
+    expect(count(raw, 'recipes')).toBe(0);
+  });
+});
+
+describe('the library the planner reads', () => {
+  it('is the seed set when D1 holds no recipes', async () => {
+    const { DB } = await setup([ADMIN], ENV);
+    const recipes = await loadRecipes(DB);
+    expect(recipes).toHaveLength(SEED_RECIPES.length);
+  });
+
+  it('lets an approved D1 version override the seed recipe with the same id', async () => {
+    const { DB, env, cookies } = await setup([ADMIN], ENV);
+    const house = { ...dal, version: 2, name: 'Our dal' };
+    await importRecipes(cookies[ADMIN]!, env, { status: 'approved', recipes: [house] });
+
+    const recipes = await loadRecipes(DB);
+    expect(recipes.find((r) => r.id === 'dal-tadka')?.name).toBe('Our dal');
+    expect(recipes).toHaveLength(SEED_RECIPES.length);
+  });
+
+  it('keeps pending and rejected versions out, and serves the newest approved version', async () => {
+    const { DB, env, cookies } = await setup([ADMIN], ENV);
+    await importRecipes(cookies[ADMIN]!, env, { status: 'approved', recipes: [{ ...dal, version: 2, name: 'Approved two' }] });
+    await importRecipes(cookies[ADMIN]!, env, { status: 'pending', recipes: [{ ...dal, version: 3, name: 'Pending three' }] });
+
+    const recipes = await loadRecipes(DB);
+    expect(recipes.find((r) => r.id === 'dal-tadka')?.name).toBe('Approved two');
+  });
+
+  it('adds an approved recipe with a new id to the seed set', async () => {
+    const { DB, env, cookies } = await setup([ADMIN], ENV);
+    await importRecipes(cookies[ADMIN]!, env, { status: 'approved', recipes: [fresh('family-curry')] });
+    const recipes = await loadRecipes(DB);
+    expect(recipes).toHaveLength(SEED_RECIPES.length + 1);
+    expect(recipes.some((r) => r.id === 'family-curry')).toBe(true);
+  });
+
+  it('keeps the library for ten minutes, then reads D1 again', async () => {
+    const { raw, DB } = await setup([ADMIN], ENV);
+    const t0 = 1_000_000;
+    const before = await loadRecipes(DB, t0);
+    expect(before).toHaveLength(SEED_RECIPES.length);
+
+    raw
+      .prepare(`INSERT INTO recipes (id, version, data, status, source, updated_at) VALUES (?, 1, ?, 'approved', 'original', 'x')`)
+      .run('late-add', JSON.stringify(fresh('late-add')));
+
+    expect((await loadRecipes(DB, t0 + 5 * 60_000)).some((r) => r.id === 'late-add')).toBe(false);
+    expect((await loadRecipes(DB, t0 + 11 * 60_000)).some((r) => r.id === 'late-add')).toBe(true);
+  });
+});

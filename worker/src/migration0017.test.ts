@@ -8,7 +8,8 @@ const MIGRATION = '0017_each_count_prices.sql';
 
 describe('migration 0017 on a database with prices', () => {
   it('deletes egg and pack-of-pieces prices recorded as the wrong pack, and keeps the rest', () => {
-    expect(migrationFiles().at(-1)?.name).toBe(MIGRATION);
+    expect(migrationFiles().at(-2)?.name).toBe(MIGRATION);
+    expect(migrationFiles().at(-1)?.name).toBe('0018_recipes.sql');
     const { raw } = newTestDb('0016_indexes.sql');
     const row = (id: string, date: string, price: number, packQty: number | null, source: string) =>
       raw.exec(

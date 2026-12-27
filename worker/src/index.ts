@@ -108,6 +108,7 @@ import { authRoutes, type AuthEnv } from './auth';
 import { requireSession, type SessionVars } from './authMiddleware';
 import { householdRoutes } from './householdRoutes';
 import { accessRoutes } from './accessRoutes';
+import { recipeRoutes } from './recipeRoutes';
 import { feedbackRoutes, planFeedback } from './feedbackRoutes';
 import { tntSyncRoutes } from './tntSyncRoutes';
 import { tntLocations } from './tntSync';
@@ -145,6 +146,7 @@ app.route(API, householdRoutes);
 app.route(API, accessRoutes);
 app.route(API, feedbackRoutes);
 app.route(API, tntSyncRoutes);
+app.route(API, recipeRoutes);
 
 function formatZod(error: ZodError): string {
   return error.issues

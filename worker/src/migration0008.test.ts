@@ -168,7 +168,7 @@ describe('migration 0008 on an empty database', () => {
     ).toThrow(/UNIQUE|constraint/i);
   });
 
-  it('is followed by the access, swap, price, site price, ingredient feedback, sync key and meal status migrations, which are now followed by 0016 and 0017 on disk', () => {
+  it('is followed by the access, swap, price, site price, ingredient feedback, sync key and meal status migrations, which are now followed by 0016, 0017 and 0018 on disk', () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names[names.indexOf(MIGRATION) + 1]).toBe('0009_access.sql');
     expect(names[names.indexOf(MIGRATION) + 2]).toBe('0010_swap.sql');
@@ -179,6 +179,6 @@ describe('migration 0008 on an empty database', () => {
     expect(names[names.indexOf(MIGRATION) + 7]).toBe('0015_meal_status.sql');
     expect(names[names.indexOf(MIGRATION) + 8]).toBe('0016_indexes.sql');
     expect(names[names.indexOf(MIGRATION) + 9]).toBe('0017_each_count_prices.sql');
-    expect(migrationFiles().at(-1)?.name).toBe('0017_each_count_prices.sql');
+    expect(migrationFiles().at(-1)?.name).toBe('0018_recipes.sql');
   });
 });
