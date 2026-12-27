@@ -2,7 +2,7 @@
 // plan, a cook-once batch has the shape the validator accepts, a cell nothing fits is a warning, and a typical week is
 // planned well inside two seconds. No network.
 import { describe, expect, it } from 'vitest';
-import { INGREDIENT_BY_ID, defaultHousehold, validate, type Household, type MealPlan, type PlanRequest, type PlannedMeal, type Recipe } from '@provisions/shared';
+import { CUISINES, INGREDIENT_BY_ID, defaultHousehold, validate, type Household, type MealPlan, type PlanRequest, type PlannedMeal, type Recipe } from '@provisions/shared';
 import { SEED_RECIPES } from '@provisions/shared/src/recipes/seed';
 import { validationContext, weekFrame, type WeekFrame } from '../planner/run';
 import { planFromLibrary } from './optimize';
@@ -244,5 +244,51 @@ describe('ingredient cravings', () => {
     const { plan } = planFromLibrary(frame, SEED_RECIPES);
     expect(plan.meals.filter((m) => m.slot === 'dinner')).toHaveLength(3);
     expect(cravingErrors(frame, plan)).toEqual([]);
+  });
+});
+
+describe('cuisine levels', () => {
+  // Indian and Indonesian are eaten often, Italian sometimes, and every other cuisine is never eaten.
+  const levelled = () => {
+    const levels = Object.fromEntries(CUISINES.map((c) => [c.key, 'never'])) as Record<string, 'often' | 'sometimes' | 'never'>;
+    levels.indian = 'often';
+    levels.indonesian = 'often';
+    levels.italian = 'sometimes';
+    return household({ cuisines: levels });
+  };
+  // The seed set, plus two plain breakfasts. Hiding the other cuisines leaves the breakfast slots few dishes, and these two
+  // use other ingredients, so the week has a breakfast without a repeated ingredient.
+  const plentiful = (): Recipe[] => {
+    const yogurtBowl = recipeNamed('Yogurt and berry bowl');
+    const plainBreakfasts: Recipe[] = [
+      { ...yogurtBowl, id: 'yogurt-honey', name: 'Yogurt with honey', equipment: [], ingredients: [{ ingredientId: 'greek-yogurt', qtyPerServing: 0.15, role: 'main' }, { ingredientId: 'honey', qtyPerServing: 0.01, role: 'garnish' }] },
+      { ...yogurtBowl, id: 'yogurt-banana', name: 'Yogurt with banana', equipment: [], ingredients: [{ ingredientId: 'greek-yogurt', qtyPerServing: 0.15, role: 'main' }, { ingredientId: 'bananas', qtyPerServing: 0.1, role: 'side' }] },
+    ];
+    return [...SEED_RECIPES, ...plainBreakfasts];
+  };
+  const dinnerCuisines = (plan: MealPlan) => {
+    const counts: Record<string, number> = {};
+    for (const m of plan.meals) if (m.slot === 'dinner' && m.cuisine) counts[m.cuisine] = (counts[m.cuisine] ?? 0) + 1;
+    return counts;
+  };
+
+  it('plans more Indian and Indonesian dinners than Italian when those are eaten more often', () => {
+    const { plan } = planFromLibrary(frameFor(levelled()), plentiful());
+    const counts = dinnerCuisines(plan);
+    const often = (counts.indian ?? 0) + (counts.indonesian ?? 0);
+    expect(often).toBeGreaterThan(counts.italian ?? 0);
+    expect(errorsOf(plan)).toEqual([]);
+  });
+
+  it('plans no dinner from a cuisine the household never eats', () => {
+    const { plan } = planFromLibrary(frameFor(levelled()), plentiful());
+    for (const key of Object.keys(dinnerCuisines(plan))) expect(['indian', 'indonesian', 'italian']).toContain(key);
+  });
+
+  it('gives the same plan for the same levels', () => {
+    const a = planFromLibrary(frameFor(levelled()), plentiful()).plan;
+    const b = planFromLibrary(frameFor(levelled()), plentiful()).plan;
+    expect(b.meals).toEqual(a.meals);
+    expect(b.issues).toEqual(a.issues);
   });
 });

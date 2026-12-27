@@ -15,12 +15,14 @@ import {
   cravingQuotas,
   cuisineLevel,
   estimateBasisFor,
+  MAX_DINNERS_PER_CUISINE,
   featuredIdsOf,
   isVegetarian,
   leftoverLink,
   nameHasWord,
   recipeAllergens,
   type BatchPlan,
+  type CuisineLevel,
   type Day,
   type Household,
   type MealPlan,
@@ -38,11 +40,12 @@ import { evaluateWeek, weekOrder, type WeekFrame } from '../planner/run';
 export const WEIGHTS = {
   cravingShortfall: 40, // each dinner an ingredient craving is short of its minimum (the beam also prunes these weeks)
   repeat: 12, // each extra use of one recipe in the week
-  ingredientRepeat: 20, // each meal past the validator's limit for one non-staple ingredient (an error there)
-  overBudget: 3, // each dollar of planned meals above the budget left after the fixed meals
+  ingredientRepeat: 50, // each meal past the validator's limit for one non-staple ingredient (an error there)
+  overBudget: 6, // each dollar of planned meals above the budget left after the fixed meals (raised from 3 so the mix cannot push a week over)
   proteinNextDay: 3, // two cooked meals on consecutive days share a main protein (once per pair)
-  dinnerProteinNextDay: 30, // two dinners on consecutive days share a main protein while the household's variety rule forbids it (an error there)
-  cuisineOverflow: 4, // each dinner of one cuisine past DINNER_CUISINE_SOFT_CAP
+  dinnerProteinNextDay: 80, // two dinners on consecutive days share a main protein while the household's variety rule forbids it (an error there)
+  cuisineMix: 15, // each dinner off the week's cuisine mix (see cuisineMixFor)
+  cuisineOverflow: 4, // each dinner of one cuisine past MAX_DINNERS_PER_CUISINE, the validator's warning
   cuisineNextDay: 2, // two dinners of one cuisine on consecutive days (once per pair)
   craving: 4, // a meal that matches a craving (a bonus, so subtracted)
   favourite: 2, // a meal the household rated as a favourite (a bonus, so subtracted)
@@ -50,8 +53,6 @@ export const WEIGHTS = {
   useItUp: 1.5, // each due-soon pantry item a plan uses (a bonus, so subtracted)
 } as const;
 
-/** Dinners of one cuisine a week before the cuisine penalty starts. */
-export const DINNER_CUISINE_SOFT_CAP = 2;
 /** Active minutes of a leftover meal, as the planner prompt asks for. */
 export const LEFTOVER_MINUTES = 5;
 const DEFAULT_BEAM_WIDTH = 8;
@@ -219,6 +220,7 @@ interface Option {
   meals: PlannedMeal[];
   ingredientIds: string[]; // the non-optional ingredients it uses, each once (for the variety rule)
   mainProteins: string[];
+  firstProtein?: string; // the protein the validator reads for this meal: the first ingredient with a protein tag
   cuisine?: string; // a dinner's cuisine, when it has one (not 'basic')
   craving: boolean;
   featured: string[]; // ingredient cravings this dinner features (the validator's craving minimum counts these)
@@ -302,6 +304,7 @@ function makeOption(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: BatchPla
       }),
     ),
   ];
+  const firstProtein = lines.map((l) => INGREDIENT_BY_ID[l.ingredientId]?.protein).find((p) => p !== undefined) as string | undefined;
   return {
     recipe,
     cookDay: cook.day,
@@ -310,6 +313,7 @@ function makeOption(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: BatchPla
     meals,
     ingredientIds: [...new Set(lines.map((l) => l.ingredientId))],
     mainProteins,
+    ...(firstProtein ? { firstProtein } : {}),
     ...(cuisine ? { cuisine } : {}),
     craving,
     featured,
@@ -362,7 +366,35 @@ function cravingShortfall(picks: readonly Option[], plan: CravingPlan): number {
   return total;
 }
 
-function makeScorer(ctx: Ctx, craving: CravingPlan): { score: (picks: readonly Option[]) => number; shortfall: (picks: readonly Option[]) => number } {
+/**
+ * The week's cuisine mix, read the way the Claude planner's prompt reads the levels: roughly half the dinners from
+ * 'often' cuisines (spread across them), most of the rest from 'sometimes', at most one from 'rarely', none from 'never'
+ * (filtered out by the hard rules). A 'basic' dinner belongs to no cuisine, so it counts toward neither.
+ */
+interface CuisineMix {
+  level: (cuisine: string) => CuisineLevel;
+  oftenTarget: number; // dinners the 'often' cuisines should have together
+  oftenEach: number; // the even share of one 'often' cuisine
+  basicFree: number; // basic dinners allowed before they cost anything
+}
+
+function cuisineMixFor(household: Household, units: readonly Unit[]): CuisineMix {
+  const often = new Set<string>();
+  for (const unit of units) {
+    if (unit.cells[0]!.slot !== 'dinner') continue;
+    for (const opt of unit.options) if (opt.cuisine && cuisineLevel(household.cuisines, opt.cuisine) === 'often') often.add(opt.cuisine);
+  }
+  const dinners = units.filter((u) => u.cells[0]!.slot === 'dinner').length;
+  const oftenTarget = often.size > 0 ? Math.round(dinners / 2) : 0;
+  return {
+    level: (c) => cuisineLevel(household.cuisines, c),
+    oftenTarget,
+    oftenEach: often.size > 0 ? oftenTarget / often.size : 0,
+    basicFree: 1,
+  };
+}
+
+function makeScorer(ctx: Ctx, craving: CravingPlan, mix: CuisineMix): { score: (picks: readonly Option[]) => number; shortfall: (picks: readonly Option[]) => number } {
   const exempt = cravingExemptIds(ctx.frame.request.cravings);
   const staples = new Set(REPEAT_STAPLE_IDS);
   const useItUp = ctx.frame.request.useItUp;
@@ -374,7 +406,7 @@ function makeScorer(ctx: Ctx, craving: CravingPlan): { score: (picks: readonly O
     const uses = new Map<string, number>();
     const dueUsed = new Set<string>();
     const byDay = new Map<number, Option[]>();
-    const cuisineCount = new Map<string, number>();
+    const cuisineDinners = new Map<string, number>(); // dinners of each cuisine so far
     const dinnerCuisine = new Map<number, string>();
     for (const opt of picks) {
       if (opt.craving) total -= WEIGHTS.craving;
@@ -386,23 +418,41 @@ function makeScorer(ctx: Ctx, craving: CravingPlan): { score: (picks: readonly O
       if (useItUp) for (const id of opt.dueUsed) dueUsed.add(id);
       const d = DAYS.indexOf(opt.cookDay);
       byDay.set(d, [...(byDay.get(d) ?? []), opt]);
-      if (opt.cuisine) {
-        cuisineCount.set(opt.cuisine, (cuisineCount.get(opt.cuisine) ?? 0) + 1);
-        if (opt.slot === 'dinner') dinnerCuisine.set(d, opt.cuisine);
+      if (opt.slot === 'dinner' && opt.cuisine) {
+        cuisineDinners.set(opt.cuisine, (cuisineDinners.get(opt.cuisine) ?? 0) + 1);
+        dinnerCuisine.set(d, opt.cuisine);
       }
     }
     total -= WEIGHTS.useItUp * dueUsed.size;
-    for (const n of cuisineCount.values()) {
-      if (n > DINNER_CUISINE_SOFT_CAP) total += WEIGHTS.cuisineOverflow * (n - DINNER_CUISINE_SOFT_CAP);
+    // The mix: dinners short of the 'often' share, 'rarely' dinners past one, basic dinners past basicFree, and each
+    // 'often' cuisine more than one dinner away from its even share. A partial week is judged against the full week, so
+    // an 'often' dinner always closes a gap.
+    let oftenDinners = 0;
+    let rarely = 0;
+    let basic = 0;
+    for (const opt of picks) {
+      if (opt.slot !== 'dinner') continue;
+      if (!opt.cuisine) basic++;
+      else if (mix.level(opt.cuisine) === 'often') oftenDinners++;
+      else if (mix.level(opt.cuisine) === 'rarely') rarely++;
+    }
+    let off = Math.max(0, mix.oftenTarget - oftenDinners) + Math.max(0, rarely - 1) + Math.max(0, basic - mix.basicFree);
+    for (const [key, n] of cuisineDinners) if (mix.level(key) === 'often') off += Math.max(0, Math.abs(n - mix.oftenEach) - 1) / 2;
+    total += WEIGHTS.cuisineMix * off;
+    for (const n of cuisineDinners.values()) {
+      if (n > MAX_DINNERS_PER_CUISINE) total += WEIGHTS.cuisineOverflow * (n - MAX_DINNERS_PER_CUISINE);
     }
     for (const [d, today] of byDay) {
       const tomorrow = byDay.get(d + 1);
       if (!tomorrow) continue;
       for (const a of today) {
         for (const b of tomorrow) {
-          if (!a.mainProteins.some((p) => b.mainProteins.includes(p))) continue;
-          const strict = strictProtein && a.slot === 'dinner' && b.slot === 'dinner';
-          total += strict ? WEIGHTS.dinnerProteinNextDay : WEIGHTS.proteinNextDay;
+          // Dinners under the household's rule are judged the way the validator judges them (consecutiveProteinRepeats).
+          if (strictProtein && a.slot === 'dinner' && b.slot === 'dinner') {
+            if (a.firstProtein && a.firstProtein === b.firstProtein) total += WEIGHTS.dinnerProteinNextDay;
+            continue;
+          }
+          if (a.mainProteins.some((p) => b.mainProteins.includes(p))) total += WEIGHTS.proteinNextDay;
         }
       }
     }
@@ -542,7 +592,7 @@ export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: Libra
     }
     capable.set(name, suffix);
   }
-  const scorer = makeScorer(ctx, { quota, capable });
+  const scorer = makeScorer(ctx, { quota, capable }, cuisineMixFor(household, units));
   const score = scorer.score;
 
   // Beam search over the units, in week order. A partial week that can no longer reach a craving minimum is dropped,
