@@ -239,3 +239,60 @@ export const DEFAULT_ON_HAND: string[] = [
   'honey',
   'sugar',
 ];
+
+/**
+ * One colour per cuisine, for the dot or stripe beside a meal and the cuisine list. Hues avoid orange (15 to 45 degrees)
+ * and pure red, and stay off the herb green (about 118 degrees). Each is at least 5:1 against the Dark surface and the
+ * Black page, so the dot reads at small sizes. The hues run in families by group. `basic` is the neutral for a meal
+ * with no cuisine. Colour is never the only signal: the cuisine name is shown beside it.
+ */
+export const CUISINE_COLORS: Record<string, string> = {
+  indian: '#da95d4',
+  'sri-lankan': '#d491bb',
+  pakistani: '#cca8dc',
+  hakka: '#8bb9d0',
+  chinese: '#9eb1db',
+  korean: '#8c88ce',
+  japanese: '#a7d7dd',
+  taiwanese: '#c1d0e2',
+  indonesian: '#94d1b3',
+  thai: '#97d8c9',
+  vietnamese: '#75c7c1',
+  filipino: '#cad7a2',
+  malaysian: '#89c8af',
+  'middle-eastern': '#d3dea6',
+  persian: '#cbc686',
+  mexican: '#daa0b3',
+  caribbean: '#e0b8bd',
+  italian: '#beb0dd',
+  mediterranean: '#a37bcc',
+  african: '#b3d194',
+  basic: '#8f928b',
+};
+
+/** The colour of a cuisine key. A missing or unknown key gets the neutral `basic` colour. */
+export function cuisineColor(key: string | undefined): string {
+  return (key && CUISINE_COLORS[key]) || CUISINE_COLORS.basic!;
+}
+
+/**
+ * The cuisine most often cooked at dinner in a week, by key. A tie goes to the cuisine that comes first in CUISINES.
+ * Undefined when no dinner has a cuisine. Used to ink a week's stamp.
+ */
+export function topDinnerCuisine(meals: readonly { slot: string; cuisine?: string }[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const m of meals) {
+    if (m.slot !== 'dinner' || !m.cuisine) continue;
+    counts.set(m.cuisine, (counts.get(m.cuisine) ?? 0) + 1);
+  }
+  let best: string | undefined;
+  let bestCount = 0;
+  for (const c of CUISINES) {
+    const n = counts.get(c.key) ?? 0;
+    if (n > bestCount) {
+      best = c.key;
+      bestCount = n;
+    }
+  }
+  return best;
+}

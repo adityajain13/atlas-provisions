@@ -31,6 +31,7 @@ import {
   type Rating,
   type RatingInput,
   type ReceiptCommit,
+  type PlanStats,
 } from '@provisions/shared';
 import type { PlanProgressEvent } from './lib/planProgress';
 
@@ -246,6 +247,11 @@ export async function getPlan(weekOf: string): Promise<MealPlan | null> {
   const res = await authFetch(`${BASE}/plan/${weekOf}`);
   if (res.status === 404) return null;
   return readStoredPlan((await (await ensureOk(res)).json()) as MealPlan) as MealPlan;
+}
+
+/** The Week screen's stats strip: this month's cooking and the last planned weeks' spending. Read only. */
+export async function getStats(): Promise<PlanStats> {
+  return json(await authFetch(`${BASE}/stats`), (raw) => raw as PlanStats);
 }
 
 /**

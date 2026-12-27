@@ -45,6 +45,8 @@ import {
   sundayOnOrBefore,
   widgetPrepDate,
   widgetView,
+  planStats,
+  STATS_WEEKS,
 } from '@provisions/shared';
 import type { ZodError } from 'zod';
 import flyerFixture from '../fixtures/flyer-sample.json';
@@ -762,6 +764,24 @@ app.get(`${API}/widget`, async (c) => {
     prepPlan,
   });
   return c.json(view, 200, noStore);
+});
+
+// The Week screen's stats strip: meals cooked and cuisines this month, and spending over the last planned weeks. Read
+// only, and no Claude call. Plans are read from the household's own rows.
+app.get(`${API}/stats`, async (c) => {
+  const now = new Date();
+  const today = torontoDate(now);
+  const current = planWeekOf(now);
+  const monthStart = `${today.slice(0, 8)}01`;
+  // The month may start in the week before this one; the spending average looks back STATS_WEEKS weeks.
+  const from = addDaysIso(monthStart, -6) < addDaysIso(current, -7 * STATS_WEEKS) ? addDaysIso(monthStart, -6) : addDaysIso(current, -7 * STATS_WEEKS);
+  const before = addDaysIso(current, 7);
+  const householdId = c.get('householdId');
+  const [plans, statuses] = await Promise.all([
+    plansBetween(c.env.DB, householdId, from, before),
+    loadStatusesBetween(c.env.DB, householdId, from, before),
+  ]);
+  return c.json(planStats(plans, statuses, today, current, now), 200, { 'Cache-Control': 'no-store' });
 });
 
 // Marks a planned meal as skipped, or as made something else, or notes guests joining it. Replaces the meal's row.

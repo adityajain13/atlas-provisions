@@ -2,6 +2,7 @@
 // only for a week that has a saved plan. The preview saves nothing: the sheet has no save action.
 import { useEffect, useRef, useState } from 'react';
 import { CUISINES, DAYS, DAY_LONG, SLOTS, type MealPlan, type PlannedMeal, type Slot } from '@provisions/shared';
+import { CuisineDot } from './CuisineMark';
 import { errorMessage, getMe, getPlan, previewLibraryPlan, type LibraryPreview } from '../api';
 import { SLOT_LABEL } from '../lib/labels';
 import { Spinner } from './Spinner';
@@ -209,7 +210,10 @@ function MealRow({ meal }: { meal: PlannedMeal }) {
         <p className="text-sm text-muted">{SLOT_LABEL[meal.slot]}</p>
         <p className="break-words text-base text-paper">{meal.name}</p>
       </div>
-      <p className="shrink-0 text-right text-sm text-muted tabular-nums">{detail}</p>
+      <p className="flex shrink-0 items-center gap-2 text-right text-sm text-muted tabular-nums">
+        {cuisine && <CuisineDot cuisine={meal.cuisine} />}
+        {detail}
+      </p>
     </li>
   );
 }

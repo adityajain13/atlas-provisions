@@ -3,6 +3,7 @@ import {
   INGREDIENT_BY_ID,
   DAY_LONG,
   annotateSteps,
+  cuisineKey,
   formatCookAmount,
   type AnnotatedStep,
   type Day,
@@ -22,6 +23,7 @@ import { clearIngredientFeedback, errorMessage, getWeekFeedback, saveIngredientF
 import type { MealRef, ViewMeal, ViewTag } from '../lib/planView';
 import { SLOT_LABEL } from '../lib/labels';
 import { ReturnIcon } from './Icons';
+import { CuisineDot } from './CuisineMark';
 import { searchIngredients } from './IngredientPicker';
 import DidntGoToPlan, { StatusBanner } from './DidntGoToPlan';
 import { fieldCls } from './ui';
@@ -229,7 +231,8 @@ export default function MealDetail({
         {meal.tags.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
             {meal.tags.map((t) => (
-              <span key={`${t.kind}-${t.text}`} className={`rounded-full border px-2.5 py-1 text-xs ${TAG_TONE[t.kind]}`}>
+              <span key={`${t.kind}-${t.text}`} className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs ${TAG_TONE[t.kind]}`}>
+                {t.kind === 'cuisine' && <CuisineDot cuisine={cuisineKey(t.text)} />}
                 {t.text}
               </span>
             ))}

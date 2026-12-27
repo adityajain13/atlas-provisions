@@ -54,6 +54,8 @@ export type ViewMeal = {
   portions?: number;
   // What happened to a meal ("Didn't go to plan?"), planned or fixed. Absent for a meal with no mark.
   status?: MealStatus;
+  // The cuisine key of a planned dinner, for its colour. Absent for a meal with no cuisine.
+  cuisine?: string;
 };
 
 export type ViewDay = {
@@ -247,6 +249,7 @@ export function planToWeek(plan: MealPlan, people: Map<string, string>, statuses
           ...rateableOf(m, people),
           ...leftoverLinks(plan, m, statuses),
           ...(statuses[m.id] ? { status: statuses[m.id] } : {}),
+          ...(m.cuisine ? { cuisine: m.cuisine } : {}),
         },
       }));
     const fixed: { slot: Slot; meal: ViewMeal }[] = plan.fixedMeals

@@ -8,6 +8,7 @@ import {
   type CuisineLevel,
   type Household,
 } from '@provisions/shared';
+import { CuisineDot } from '../../components/CuisineMark';
 import { Disclosure } from '../../components/Disclosure';
 import { Section } from '../../components/Section';
 
@@ -63,9 +64,12 @@ export function CuisinesSection({ h, update }: { h: Household; update: Update })
                     return (
                       <li
                         key={c.key}
-                        className="grid grid-cols-1 items-center gap-2 border-b border-line py-2 sm:min-h-[44px] sm:grid-cols-[minmax(0,1fr)_304px] sm:gap-x-4 sm:py-1"
+                        className="grid grid-cols-1 items-center gap-2 border-b border-line py-2 sm:min-h-[44px] sm:grid-cols-[minmax(0,1fr)_340px] sm:gap-x-4 sm:py-1"
                       >
-                        <span className="min-w-0 text-base text-paper">{c.label}</span>
+                        <span className="flex min-w-0 items-center gap-2 text-base text-paper">
+                          <CuisineDot cuisine={c.key} />
+                          {c.label}
+                        </span>
                         <div
                           role="group"
                           aria-label={`${c.label}: how often`}

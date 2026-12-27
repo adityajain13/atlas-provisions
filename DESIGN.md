@@ -262,6 +262,16 @@ These are in Atlas Provisions and not in Atlas Finances.
   the cell height, and a bulk "Set to" action and "Clear selection" are 44px. Cells are 44px tall, and 48px on a desktop
   in the who's-eating grid.
 - **Household:** an index of five groups; each group is its own page (two panes on desktop).
+- **Cuisine colours:** each cuisine has a muted colour in `shared/src/cuisines.ts` (`cuisineColor`). It is a dot beside
+  a cuisine's name (Household, the recipe library sheet, a meal's cuisine pill) or a thin stripe down a Week cell. The
+  name is always in text beside it. Hues avoid orange (15 to 45 degrees) and red, and stay off herb green. Each is at
+  least 5:1 on the Dark surface and the Black page. `basic` is the neutral for a meal with no cuisine.
+- **Stamps:** `Stamp` in `web/src/components/Stamp.tsx` is a tilted double ring with worn ink. A past week under budget
+  is stamped "Under budget", inked in its most-cooked dinner cuisine (herb when no dinner has one). A past meal cooked as
+  planned gets a small "Cooked" stamp on a phone card, and a check mark in a grid cell.
+- **Stats strip:** on the Week screen, from `GET /stats` (`planStats` in `shared/src/stats.ts`). It shows meals cooked and
+  cuisines this month, and the average weekly spend over the last four planned weeks: saved in herb light, or over in
+  warn light. A phone scrolls it sideways. The figures roll with `CountUp`.
 
 ## Do's and Don'ts
 

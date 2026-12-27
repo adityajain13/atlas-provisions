@@ -291,6 +291,7 @@ export * from './households';
 export * from './itemRules';
 export * from './swap';
 export * from './mealStatus';
+export * from './stats';
 export * from './repair';
 export * from './storage';
 export * from './forms';

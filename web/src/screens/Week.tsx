@@ -20,6 +20,8 @@ import {
   type RatingKind,
   type Slot,
   type SkipReason,
+  cuisineColor,
+  topDinnerCuisine,
 } from '@provisions/shared';
 import {
   addPlanLeftovers,
@@ -41,10 +43,14 @@ import { guestsLine, leftoversQuestion, markLabel, mergeStatus, mealLabel, nextD
 import { Header } from '../components/Header';
 import { Page } from '../components/Page';
 import { CountUp, dollars } from '../components/motion';
+import { Stamp } from '../components/Stamp';
+import { CuisineDot, CuisineStripe } from '../components/CuisineMark';
+import { StatsStrip, useStats, type StatsState } from '../components/StatsStrip';
+import { cookedAsPlanned } from '../lib/cooked';
 import { PrepBoard, PrepToday } from '../components/PrepArticle';
 import { prepAnchor, stepsOnDay } from '../lib/prepView';
 import MealDetail, { RATING_OPTIONS, TAG_TONE } from '../components/MealDetail';
-import { RefreshIcon, ReturnIcon } from '../components/Icons';
+import { RefreshIcon, ReturnIcon, Svg } from '../components/Icons';
 import { SaveStatus, useSaveScope, useSaveStatus } from '../components/SaveStatus';
 import { NoPlan } from '../components/NoPlan';
 import WeekSwitcher from '../components/WeekSwitcher';
@@ -104,11 +110,23 @@ function plannedFor(plan: MealPlan | null, day: Day, meal: ViewMeal): PlannedMea
 
 export default function Week() {
   const { weekOf, current, go } = useViewedWeek();
+  // The stats are about today, not the week on screen, so they are fetched once for the screen, not per week.
+  const stats = useStats();
   // Keyed by week: switching weeks starts a fresh load, day pick and open meal.
-  return <WeekScreen key={weekOf} weekOf={weekOf} current={current} go={go} />;
+  return <WeekScreen key={weekOf} weekOf={weekOf} current={current} go={go} stats={stats} />;
 }
 
-function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; go: (weekOf: string) => void }) {
+function WeekScreen({
+  weekOf,
+  current,
+  go,
+  stats,
+}: {
+  weekOf: string;
+  current: string;
+  go: (weekOf: string) => void;
+  stats: StatsState;
+}) {
   // Null until the reader picks a day: then the default (today, or Sunday) applies.
   const [picked, setPicked] = useState<Day | null>(null);
   const { track } = useSaveStatus();
@@ -301,7 +319,14 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
     };
   };
   const todayIso = torontoDate();
+  const now = new Date();
   const selectedDay = picked ?? defaultDay(week.weekOf, todayIso);
+  // A past week that came in under budget is stamped. The stamp is inked in its most-cooked dinner cuisine.
+  const underBudget = past && week.spent <= week.budget;
+  const dinnerCuisine = topDinnerCuisine(plan.meals);
+  const weekStamp = underBudget ? (
+    dinnerCuisine ? <Stamp ink={cuisineColor(dinnerCuisine)}>Under budget</Stamp> : <Stamp inkClass="text-herb">Under budget</Stamp>
+  ) : null;
   const day = week.days.find((d) => d.key === selectedDay) ?? week.days[0]!;
   const pct = week.budget > 0 ? Math.min(100, (week.spent / week.budget) * 100) : 0;
   const errors = plan?.issues.filter((i) => i.severity === 'error') ?? [];
@@ -623,7 +648,9 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
           size="lg"
           status={<SaveStatus />}
           action={
-            past ? undefined : (
+            past ? (
+              weekStamp
+            ) : (
               <Link
                 to={`/plan?week=${weekOf}`}
                 aria-label={planLabel(weekOf, current, true)}
@@ -644,6 +671,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
         />
         <Tip id="week">Tap a meal for its recipe and steps. Use Didn't go to plan? when something changes.</Tip>
         <div className="mt-4">{switcher}</div>
+        <StatsStrip state={stats} className="mt-4" />
         {chooseButton(`mt-4 w-full ${secondaryBtn}`)}
 
         {errors.length > 0 && (
@@ -709,11 +737,17 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
             // The meal's name, meta and tags. On a phone it opens the meal as a full-screen sheet (not while choosing).
             const header = (
               <span className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider text-muted">
+                <span className="flex items-center text-xs uppercase tracking-wider text-muted">
+                  {m.cuisine && <CuisineDot cuisine={m.cuisine} className="mr-2" />}
                   {SLOT_LABEL[m.slot]} &middot; {m.who}
                 </span>
                 <span className={`flex items-center gap-2 text-xs uppercase tracking-wider text-muted ${st.selectable ? 'pr-7' : ''}`}>
                   {st.linked && <span className="text-herbLight">Linked</span>}
+                  {!st.choosing && cookedAsPlanned(plan.weekOf, day.key, m, now) && (
+                    <Stamp inkClass="text-herb" size="sm">
+                      Cooked
+                    </Stamp>
+                  )}
                   {!st.choosing && (m.fixed ? 'Fixed' : m.cost !== null ? `$${m.cost.toFixed(2)}` : '')}
                 </span>
               </span>
@@ -839,6 +873,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
               <div className="mt-3 lg:mt-0 lg:translate-y-[-6px]">
                 <SaveStatus />
               </div>
+              {weekStamp && <div className="mt-3 lg:mt-0 lg:translate-y-[-6px]">{weekStamp}</div>}
             </div>
           </div>
           <div className="flex items-end gap-4 xl:shrink-0">
@@ -856,6 +891,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
           </div>
         </div>
 
+        <StatsStrip state={stats} className="mt-6" />
         <Tip id="week">Tap a meal for its recipe and steps. Use Didn't go to plan? when something changes.</Tip>
         {errors.length > 0 && (
           <div className="mt-6 rounded-lg border border-line px-4 py-3">
@@ -937,6 +973,7 @@ function WeekScreen({ weekOf, current, go }: { weekOf: string; current: string; 
                             key={m.name}
                             meal={m}
                             state={cardState(m)}
+                            cooked={cookedAsPlanned(week.weekOf, d.key, m, now)}
                             onOpen={() => {
                               if (choosing) {
                                 if (m.id) toggleMeal(m.id);
@@ -1151,7 +1188,7 @@ function MakesLine({ meal, className }: { meal: ViewMeal; className: string }) {
   return <span className={className}>Makes {meal.makes.map((r) => r.label).join(', ')}</span>;
 }
 
-function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void; state: CardState }) {
+function MealCell({ meal, onOpen, state, cooked }: { meal: ViewMeal; onOpen: () => void; state: CardState; cooked: boolean }) {
   const linkedLabel = state.linked ? 'Linked' : null;
   const meta = [meal.who, meal.fixed ? 'Fixed' : meal.cost !== null ? `$${meal.cost.toFixed(2)}` : null]
     .filter(Boolean)
@@ -1183,6 +1220,7 @@ function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void;
         state.flash ? 'ring-2 ring-herb/70' : ''
       } ${state.busy ? 'skeleton opacity-60' : ''}`}
     >
+      {meal.cuisine && <CuisineStripe cuisine={meal.cuisine} />}
       {state.selectable && (
         <>
           <span className="absolute right-3 top-3">
@@ -1191,12 +1229,20 @@ function MealCell({ meal, onOpen, state }: { meal: ViewMeal; onOpen: () => void;
           <span className="sr-only">{state.chosen ? 'Selected' : 'Select'}</span>
         </>
       )}
+      {cooked && !state.choosing && (
+        <span className="absolute right-2.5 top-2.5 text-herb">
+          <Svg size={16}>
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </Svg>
+          <span className="sr-only">Cooked</span>
+        </span>
+      )}
       {meal.leftover && <LeftoverLine meal={meal} />}
       <MarkLine meal={meal} className="mt-1.5" />
       <span
         className={`line-clamp-3 break-words text-base font-medium leading-tight ${nameTone(meal)} ${
           meal.leftover && !meal.status ? 'mt-1.5' : ''
-        }`}
+        } ${cooked && !state.choosing ? 'pr-5' : ''}`}
       >
         {meal.name}
       </span>
