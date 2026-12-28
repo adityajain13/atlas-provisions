@@ -17,7 +17,7 @@ function household(): Household {
   const schedule = Object.fromEntries(
     people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
   );
-  return { ...defaultHousehold(), people, schedule, prepDay: null };
+  return { ...defaultHousehold(), planner: 'claude', people, schedule, prepDay: null };
 }
 
 /** Claude's answer: one meal per slot with no ingredients, so nothing is over budget or unknown. */

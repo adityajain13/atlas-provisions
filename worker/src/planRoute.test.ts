@@ -19,7 +19,7 @@ function household(over: Partial<Household> = {}): Household {
   const schedule = Object.fromEntries(
     people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
   );
-  return { ...defaultHousehold(), people, schedule, prepDay: 'sun', ...over };
+  return { ...defaultHousehold(), planner: 'claude', people, schedule, prepDay: 'sun', ...over };
 }
 
 /** Claude's answer: one meal per slot with no ingredients, plus the given prep when there is one. */

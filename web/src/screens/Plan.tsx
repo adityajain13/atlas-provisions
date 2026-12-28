@@ -9,9 +9,11 @@ import {
   WEEKS_AHEAD,
   addDaysIso,
   addWeeks,
+  plannerOf,
   type Day,
   type FixedMeal,
   type Household,
+  type PlannerMethod,
   type Slot,
   type WeekOverride,
 } from '@provisions/shared';
@@ -25,8 +27,8 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { FixedMealMenu, type FixedChoice } from '../components/FixedMealMenu';
 import { QUICK, SlotGrid, type SlotCellView, type SlotHeaderView } from '../components/SlotGrid';
 import { Spinner } from '../components/Spinner';
-import { LibraryPreviewButton } from '../components/LibraryPreview';
-import { addBtn, chipBase, ctaBtn, eyebrow, fieldCls, removeIconBtn, secondaryBtn } from '../components/ui';
+import { addBtn, chipBase, ctaBtn, eyebrow, fieldCls, linkBtn, removeIconBtn, secondaryBtn } from '../components/ui';
+import { otherPlanner, plannerLine, switchPlannerLabel } from '../lib/planner';
 import { DAY_SHORT, SLOT_LABEL } from '../lib/labels';
 import { formatTimeCap, spokenCap } from '../lib/timeCaps';
 import { cellKey, type Cell } from '../lib/cells';
@@ -63,6 +65,8 @@ export default function Plan() {
     desktop: boolean;
   } | null>(null);
   const [generating, setGenerating] = useState(false);
+  // The planner for this plan only, when the Plan screen's link switched it. Null: the household's planner.
+  const [oneOffPlanner, setOneOffPlanner] = useState<PlannerMethod | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const budgetRef = useRef<HTMLInputElement>(null);
@@ -100,6 +104,7 @@ export default function Plan() {
   }, [weekOf]);
 
   const budgetValue = budget ?? (household ? String(household.defaultBudget) : '');
+  const planner: PlannerMethod = oneOffPlanner ?? (household ? plannerOf(household) : 'library');
 
   function setWeek(next: AttendanceState) {
     setAttendance((prev) => ({ ...prev, [weekOf]: next }));
@@ -191,6 +196,7 @@ export default function Plan() {
       cravings,
       overrides: buildOverrides(),
       useItUp,
+      method: planner,
     };
     const run = () => generatePlan(request, (e) => setProgress(progressText(e)));
     try {
@@ -448,6 +454,15 @@ export default function Plan() {
       </div>
 
       <div className="mt-10 lg:mt-12 lg:flex lg:flex-col lg:items-end">
+        {/* Which planner this plan is made with. The link switches it for this plan only. */}
+        {household !== null && (
+          <div className="mb-3 flex flex-col text-sm text-muted">
+            <p>{plannerLine(planner)}</p>
+            <button type="button" onClick={() => setOneOffPlanner(otherPlanner(planner))} className={`${linkBtn} self-start`}>
+              {switchPlannerLabel(planner)}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           disabled={generating || household === null}
@@ -470,8 +485,6 @@ export default function Plan() {
         {generateError && (
           <p className="mt-3 rounded-lg border border-warn px-4 py-3 text-sm text-warnLight">{generateError}</p>
         )}
-        {/* Admins only: a preview of the week from the recipe library. Nothing is saved. */}
-        <LibraryPreviewButton weekOf={weekOf} hasPlan={hasPlan === true} />
       </div>
     </Page>
   );

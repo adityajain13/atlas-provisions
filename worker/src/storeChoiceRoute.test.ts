@@ -17,6 +17,7 @@ function household(over: Partial<Household> = {}): Household {
   const store = (id: string, name: string) => ({ id, name, enabled: true, priceMatches: false, group: 'Other' as const });
   return {
     ...defaultHousehold(),
+    planner: 'claude',
     people,
     schedule,
     prepDay: null,

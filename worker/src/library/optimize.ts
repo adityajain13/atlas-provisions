@@ -63,6 +63,15 @@ const CANDIDATES = 5;
 export interface LibraryPlanOptions {
   beamWidth?: number;
   swapRounds?: number;
+  /**
+   * A swap: the meals that stay as they are. They are scored with the week (budget, variety, proteins, cuisines, cravings)
+   * and checked with it, but their cells are not written. A cook-once dish comes with its leftover meals.
+   */
+  kept?: PlannedMeal[];
+  /** A swap: the cells to write. Cells not listed (and not kept) are left alone. Default: every cell not kept. */
+  fill?: SlotCell[];
+  /** A swap: the meals being replaced. The dishes they had are not picked again. */
+  replacing?: PlannedMeal[];
 }
 
 export interface LibraryPlanResult {
@@ -92,6 +101,8 @@ interface Ctx {
   price: (id: string) => Price;
   ingredientCravings: { name: string; ids: Set<string> }[]; // cravings that name an ingredient, with the ids they feature
   pack: (id: string) => { packQty: number; packPrice: number } | undefined; // a priced pack, for pack-rounded costs
+  replacedIds: Set<string>; // library recipe ids the meals being swapped out had: not picked again
+  replacedNames: Set<string>; // lowercase names of those meals
   weekOf: string;
 }
 
@@ -103,6 +114,7 @@ function rejection(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: boolean):
   if (batch && !recipe.cookOnce) return 'it is not a cook-once dish';
   const slot = cells[0]!.slot;
   if (!recipe.slots.includes(slot)) return `it is not a ${slot} dish`;
+  if (ctx.replacedIds.has(recipe.id) || ctx.replacedNames.has(LOWER(recipe.name))) return 'it is the dish this meal had before the swap';
 
   if (frame.neverWords.some((w) => nameHasWord(recipe.name, w))) return 'its name is on the never-buy list';
   if (avoidedDish(recipe.name, household.avoidDishes) !== undefined) return 'it is a dish the household avoids';
@@ -213,7 +225,7 @@ function priceTable(frame: WeekFrame, available: AvailableItem[]): (id: string) 
 // ---- Options and units ----
 
 interface Option {
-  recipe: Recipe;
+  recipe: Pick<Recipe, 'id' | 'name'>;
   cookDay: Day;
   slot: Slot;
   cells: SlotCell[]; // every cell the option covers: one, or a cook-once batch's days
@@ -274,12 +286,12 @@ function makeOption(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: BatchPla
 
   let meals: PlannedMeal[];
   if (!batch) {
-    meals = [{ id: cookId, day: cook.day, slot: cook.slot, name: recipe.name, eaters: [...cook.eaters], ingredients, activeMinutes: recipe.activeMinutes, steps: [...steps], tags, ...(cuisine ? { cuisine } : {}) }];
+    meals = [{ id: cookId, day: cook.day, slot: cook.slot, name: recipe.name, eaters: [...cook.eaters], ingredients, activeMinutes: recipe.activeMinutes, steps: [...steps], tags, ...(cuisine ? { cuisine } : {}), recipeId: recipe.id }];
   } else {
     const later = cells.slice(1);
     const linked = leftoverLink(later.map((c) => `${c.day}-${c.slot}`));
     meals = [
-      { id: cookId, day: cook.day, slot: cook.slot, name: recipe.name, eaters: [...cook.eaters], ingredients, activeMinutes: recipe.activeMinutes, steps: [...steps], tags, ...(linked ? { makesLeftoversFor: linked } : {}), ...(cuisine ? { cuisine } : {}) },
+      { id: cookId, day: cook.day, slot: cook.slot, name: recipe.name, eaters: [...cook.eaters], ingredients, activeMinutes: recipe.activeMinutes, steps: [...steps], tags, ...(linked ? { makesLeftoversFor: linked } : {}), ...(cuisine ? { cuisine } : {}), recipeId: recipe.id },
       ...later.map<PlannedMeal>((c) => ({
         id: `${c.day}-${c.slot}`,
         day: c.day,
@@ -291,6 +303,7 @@ function makeOption(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: BatchPla
         usesLeftoversFrom: cookId,
         steps: [],
         tags: [],
+        recipeId: recipe.id,
       })),
     ];
   }
@@ -355,12 +368,15 @@ interface CravingPlan {
   capable: Map<string, number[]>; // per craving: how many dinner units from each unit onward could feature it (index = units.length gives 0)
 }
 
-/** How many dinners the picks still lack for the ingredient cravings, counting only what the units after them could add. */
-function cravingShortfall(picks: readonly Option[], plan: CravingPlan): number {
+/**
+ * How many dinners the picks still lack for the ingredient cravings, counting only what the units after them could add.
+ * `offset` is how many kept options come before the unit picks in `picks` (a swap), so `capable` is read from the unit index.
+ */
+function cravingShortfall(picks: readonly Option[], plan: CravingPlan, offset = 0): number {
   let total = 0;
   for (const [name, need] of plan.quota) {
     const satisfied = picks.filter((o) => o.featured.includes(name)).length;
-    const left = plan.capable.get(name)![picks.length] ?? 0;
+    const left = plan.capable.get(name)![picks.length - offset] ?? 0;
     total += Math.max(0, need - satisfied - left);
   }
   return total;
@@ -378,13 +394,14 @@ interface CuisineMix {
   basicFree: number; // basic dinners allowed before they cost anything
 }
 
-function cuisineMixFor(household: Household, units: readonly Unit[]): CuisineMix {
+function cuisineMixFor(household: Household, units: readonly Unit[], kept: readonly Option[]): CuisineMix {
   const often = new Set<string>();
   for (const unit of units) {
     if (unit.cells[0]!.slot !== 'dinner') continue;
     for (const opt of unit.options) if (opt.cuisine && cuisineLevel(household.cuisines, opt.cuisine) === 'often') often.add(opt.cuisine);
   }
-  const dinners = units.filter((u) => u.cells[0]!.slot === 'dinner').length;
+  for (const opt of kept) if (opt.slot === 'dinner' && opt.cuisine && cuisineLevel(household.cuisines, opt.cuisine) === 'often') often.add(opt.cuisine);
+  const dinners = units.filter((u) => u.cells[0]!.slot === 'dinner').length + kept.filter((o) => o.slot === 'dinner').length;
   const oftenTarget = often.size > 0 ? Math.round(dinners / 2) : 0;
   return {
     level: (c) => cuisineLevel(household.cuisines, c),
@@ -394,13 +411,19 @@ function cuisineMixFor(household: Household, units: readonly Unit[]): CuisineMix
   };
 }
 
-function makeScorer(ctx: Ctx, craving: CravingPlan, mix: CuisineMix): { score: (picks: readonly Option[]) => number; shortfall: (picks: readonly Option[]) => number } {
+function makeScorer(
+  ctx: Ctx,
+  craving: CravingPlan,
+  mix: CuisineMix,
+  kept: readonly Option[],
+): { score: (unitPicks: readonly Option[]) => number; shortfall: (unitPicks: readonly Option[]) => number } {
   const exempt = cravingExemptIds(ctx.frame.request.cravings);
   const staples = new Set(REPEAT_STAPLE_IDS);
   const useItUp = ctx.frame.request.useItUp;
   const room = ctx.frame.request.budget - ctx.frame.fixedCost.cost;
   const strictProtein = Boolean(ctx.frame.household.varietyRules?.noRepeatProteinConsecutive);
-  const score = (picks: readonly Option[]): number => {
+  // Every term reads the whole week: the kept options, then the unit picks.
+  const scoreWeek = (picks: readonly Option[]): number => {
     const cost = weekCost(picks, ctx);
     let total = cost + WEIGHTS.overBudget * Math.max(0, cost - room);
     const uses = new Map<string, number>();
@@ -472,10 +495,58 @@ function makeScorer(ctx: Ctx, craving: CravingPlan, mix: CuisineMix): { score: (
       }
     }
     total += WEIGHTS.ingredientRepeat * over;
-    total += WEIGHTS.cravingShortfall * cravingShortfall(picks, craving);
+    total += WEIGHTS.cravingShortfall * cravingShortfall(picks, craving, kept.length);
     return total;
   };
-  return { score, shortfall: (picks) => cravingShortfall(picks, craving) };
+  const whole = (unitPicks: readonly Option[]) => (kept.length > 0 ? [...kept, ...unitPicks] : unitPicks);
+  return {
+    score: (unitPicks) => scoreWeek(whole(unitPicks)),
+    shortfall: (unitPicks) => cravingShortfall(whole(unitPicks), craving, kept.length),
+  };
+}
+
+/**
+ * The kept meals of a swap as options: one per dish, a cook with the meals that eat its leftovers, or a meal on its own.
+ * They are scored with the week. The library recipe is used for its main proteins when it is still in the library.
+ */
+function keptOptions(kept: readonly PlannedMeal[], ctx: Ctx, recipes: ReadonlyMap<string, Recipe>): Option[] {
+  const cooks = kept.filter((m) => !m.usesLeftoversFrom);
+  const placed = new Set<string>();
+  const out: Option[] = [];
+  for (const cook of cooks) {
+    const group = [cook, ...kept.filter((m) => m.usesLeftoversFrom === cook.id)];
+    for (const m of group) placed.add(m.id);
+    out.push(keptOption(group, ctx, cook.recipeId ? recipes.get(cook.recipeId) : undefined));
+  }
+  for (const m of kept) if (!placed.has(m.id)) out.push(keptOption([m], ctx, undefined));
+  return out;
+}
+
+function keptOption(group: readonly PlannedMeal[], ctx: Ctx, recipe: Recipe | undefined): Option {
+  const cook = group[0]!;
+  const ids = [...new Set(cook.ingredients.map((i) => i.ingredientId))];
+  const proteinOf = (id: string) => INGREDIENT_BY_ID[id]?.protein as string | undefined;
+  const mainIds = recipe ? recipe.ingredients.filter((l) => l.role === 'main').map((l) => l.ingredientId) : ids;
+  const mainProteins = [...new Set(mainIds.flatMap((id) => (proteinOf(id) ? [proteinOf(id)!] : [])))];
+  const firstProtein = ids.map(proteinOf).find((p) => p !== undefined);
+  const featured = cook.slot === 'dinner' ? ctx.ingredientCravings.filter((c) => ids.some((id) => c.ids.has(id))).map((c) => c.name) : [];
+  return {
+    recipe: recipe ?? { id: cook.recipeId ?? `plan:${cook.name}`, name: cook.name },
+    cookDay: cook.day,
+    slot: cook.slot,
+    cells: group.map((m) => ({ day: m.day, slot: m.slot, eaters: [...m.eaters] })),
+    meals: [...group],
+    ingredientIds: ids,
+    mainProteins,
+    ...(firstProtein ? { firstProtein } : {}),
+    ...(cook.cuisine ? { cuisine: cook.cuisine } : {}),
+    craving: cook.tags.includes('craving'),
+    featured,
+    favourite: ctx.favouriteNames.has(LOWER(cook.name)),
+    avoided: ctx.avoidNames.has(LOWER(cook.name)),
+    dueUsed: ids.filter((id) => ctx.dueSoon.has(id)),
+    tie: 0,
+  };
 }
 
 /** Each unit's picks, the choice that improves the score most in a pass, until no pass improves it or the rounds run out. */
@@ -513,12 +584,19 @@ function improve(start: readonly Option[], units: readonly Unit[], rounds: numbe
 /**
  * Fills the week from `recipes`. Returns the plan that the validator checks best: fewest errors, then under the budget,
  * then closest to it, then cheapest. Cells with no recipe that fits are left unplanned, with a warning each.
+ * With `kept`, `fill` and `replacing` (a swap), only the cells to fill are written; the kept meals stay and count toward
+ * the week, and the dishes being replaced are not picked again.
  */
 export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: LibraryPlanOptions = {}): LibraryPlanResult {
   const started = Date.now();
   const beamWidth = Math.max(1, opts.beamWidth ?? DEFAULT_BEAM_WIDTH);
   const swapRounds = Math.max(0, opts.swapRounds ?? DEFAULT_SWAP_ROUNDS);
   const { household, request } = frame;
+  const keptMeals = opts.kept ?? [];
+  const keptKeys = new Set(keptMeals.map((m) => `${m.day}-${m.slot}`));
+  const fillKeys = opts.fill ? new Set(opts.fill.map((c) => `${c.day}-${c.slot}`)) : undefined;
+  // A cell is written when it is not kept and, for a swap, it is one of the cells to fill.
+  const writable = (c: SlotCell) => !keptKeys.has(`${c.day}-${c.slot}`) && (fillKeys === undefined || fillKeys.has(`${c.day}-${c.slot}`));
 
   const available = libraryAvailable(frame);
   const eligible = new Set(available.map((a) => a.id));
@@ -541,8 +619,12 @@ export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: Libra
       return ids.size > 0 ? [{ name, ids }] : [];
     }),
     pack: (id) => packOf.get(id),
+    replacedIds: new Set((opts.replacing ?? []).flatMap((m) => (m.recipeId ? [m.recipeId] : []))),
+    replacedNames: new Set((opts.replacing ?? []).map((m) => LOWER(m.name))),
     weekOf: request.weekOf,
   };
+  const recipeById = new Map(recipes.map((r) => [r.id, r] as const));
+  const kept = keptOptions(keptMeals, ctx, recipeById);
 
   // Cells in week order. A cook-once batch is one unit, placed on its cooking day, and its other days are its leftovers.
   const batchOf = new Map<string, BatchPlan>();
@@ -554,10 +636,11 @@ export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: Libra
   const impossible: { unit: Unit; reasons: Map<string, number>; total: number; batch: boolean }[] = [];
   const cellsPlanned: SlotCell[] = [];
   for (const cell of frame.cells) {
+    if (!writable(cell)) continue;
     const key = `${cell.day}-${cell.slot}`;
     const batch = batchOf.get(key);
     if (batch && cell.day !== batch.firstDay) continue;
-    const cells = batch ? frame.cells.filter((c) => c.slot === batch.slot && batch.days.includes(c.day)) : [cell];
+    const cells = batch ? frame.cells.filter((c) => c.slot === batch.slot && batch.days.includes(c.day) && writable(c)) : [cell];
     const label = batch ? `${batch.slot} cooked once for ${batch.days.map((d) => DAY_LONG[d]).join(', ')}` : `${DAY_LONG[cell.day]} ${cell.slot}`;
     const options: Option[] = [];
     const reasons = new Map<string, number>();
@@ -580,7 +663,7 @@ export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: Libra
   }
 
   // The validator's craving minimum: each ingredient craving needs a share of the week's dinners.
-  const dinnerCount = units.filter((u) => u.cells[0]!.slot === 'dinner').length;
+  const dinnerCount = units.filter((u) => u.cells[0]!.slot === 'dinner').length + kept.filter((o) => o.slot === 'dinner').length;
   const quota = cravingQuotas(request.cravings, dinnerCount);
   const capable = new Map<string, number[]>();
   for (const name of quota.keys()) {
@@ -592,7 +675,7 @@ export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: Libra
     }
     capable.set(name, suffix);
   }
-  const scorer = makeScorer(ctx, { quota, capable }, cuisineMixFor(household, units));
+  const scorer = makeScorer(ctx, { quota, capable }, cuisineMixFor(household, units, kept), kept);
   const score = scorer.score;
 
   // Beam search over the units, in week order. A partial week that can no longer reach a craving minimum is dropped,
@@ -634,12 +717,15 @@ export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: Libra
       message: `Nothing in the recipe library fits ${unit.label}: ${why}. Left unplanned.`,
     };
   });
-  const planCells = frame.cells.filter((c) => cellsPlanned.some((p) => p.day === c.day && p.slot === c.slot));
+  const planCells = frame.cells.filter(
+    (c) => keptKeys.has(`${c.day}-${c.slot}`) || cellsPlanned.some((p) => p.day === c.day && p.slot === c.slot),
+  );
   const planFrame: WeekFrame = { ...frame, cells: planCells, available };
 
   const candidates = finals.length > 0 ? finals : [[]];
+  const keptWeek = kept.flatMap((o) => o.meals);
   const evaluated = candidates.map((picks) => {
-    const meals = picks.flatMap((o) => o.meals).sort(weekOrder);
+    const meals = [...keptWeek, ...picks.flatMap((o) => o.meals)].sort(weekOrder);
     return evaluateWeek(planFrame, meals, warnings, '');
   });
   const budget = request.budget;

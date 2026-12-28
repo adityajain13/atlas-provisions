@@ -11,6 +11,7 @@ import {
   renameHousehold,
 } from '../../api';
 import { inviteOutcome, leaveCopy, roleLabel } from '../../lib/members';
+import { CLAUDE_CREDITS_NOTE } from '../../lib/planner';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Section } from '../../components/Section';
 import { addBtn, eyebrow, fieldCls, linkBtn, removeIconBtn } from '../../components/ui';
@@ -239,7 +240,11 @@ export function MembersSection() {
       )}
 
       {actionError && <p className={`mt-3 text-sm ${ERROR_TEXT}`}>{actionError}</p>}
-      {usage && <p className="mt-6 text-sm text-muted">{usageLine(usage.counts, usage.caps, usage.unlimited)}</p>}
+      {usage && (
+        <p className="mt-6 text-sm text-muted">
+          {CLAUDE_CREDITS_NOTE} {usageLine(usage.counts, usage.caps, usage.unlimited)}
+        </p>
+      )}
 
       <div className="mt-6 border-t border-line pt-4">
         <button type="button" onClick={() => void leave()} className={linkBtn}>

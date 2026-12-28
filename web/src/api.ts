@@ -23,6 +23,7 @@ import {
   RatingSchema,
   type Household,
   type MealPlan,
+  type PlannerMethod,
   type PantryCreate,
   type PantryItem,
   type ParsedReceipt,
@@ -217,6 +218,7 @@ export async function swapMeals(
   note?: string,
   onProgress?: (e: PlanProgressEvent) => void,
   guests?: GuestsInput,
+  planner?: PlannerMethod,
 ): Promise<SwapOutcome> {
   const res = await ensureOk(
     await authFetch(`${BASE}/plan/${weekOf}/swap`, {
@@ -226,6 +228,7 @@ export async function swapMeals(
         mealIds,
         ...(note && note.trim() ? { note: note.trim() } : {}),
         ...(guests ? { guests } : {}),
+        ...(planner ? { method: planner } : {}),
       }),
     }),
   );
@@ -261,26 +264,6 @@ export async function getStats(): Promise<PlanStats> {
 export async function relistPlan(weekOf: string): Promise<MealPlan> {
   const res = await ensureOk(await authFetch(`${BASE}/plan/${weekOf}/relist`, { method: 'POST' }));
   return readStoredPlan((await res.json()) as MealPlan) as MealPlan;
-}
-
-/** The admin preview: a week planned from the recipe library, with no model call. The server saves nothing. */
-export interface LibraryPreview {
-  plan: MealPlan;
-  considered: number; // library recipes that pass the hard rules for at least one cell
-  ms: number; // how long the planner took
-  recipeCount: number; // recipes in the library
-}
-
-export async function previewLibraryPlan(req: PlanRequest): Promise<LibraryPreview> {
-  const res = await ensureOk(
-    await authFetch(`${BASE}/plan/library-preview`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
-    }),
-  );
-  const body = (await res.json()) as LibraryPreview;
-  return { ...body, plan: readStoredPlan(body.plan) as MealPlan };
 }
 
 /** The saved plan for a week with the statuses marked on its meals ("Didn't go to plan?"), or null when there is none. */

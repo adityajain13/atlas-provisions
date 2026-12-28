@@ -12,8 +12,10 @@ import {
   type GuestsInput,
   fixedMealIdOf,
   fixedPlacementNeeds,
+  plannerOf,
   type MealPlan,
   type MealStatus,
+  type PlannerMethod,
   type MealStatusInput,
   type PlannedMeal,
   type Rating,
@@ -150,6 +152,9 @@ function WeekScreen({
   const [selected, setSelected] = useState<string[]>([]);
   const [dialog, setDialog] = useState<string[] | null>(null);
   const [swapNote, setSwapNote] = useState('');
+  // The household's planner, and the planner for the swap in progress when the sheet switched it (null: the household's).
+  const [planner, setPlanner] = useState<PlannerMethod>('library');
+  const [swapPlanner, setSwapPlanner] = useState<PlannerMethod | null>(null);
   // The meals being replaced while the planner works, and the ones a swap just put in place.
   const [swapping, setSwapping] = useState<string[]>([]);
   // What the planner is doing for the swap in progress, as a line of text.
@@ -213,6 +218,7 @@ function WeekScreen({
         if (!alive) return;
         setNames(new Map((household?.people ?? []).map((p) => [p.id, p.name])));
         setPrepDay(household?.prepDay ?? null);
+        setPlanner(plannerOf(household ?? {}));
         setFixedMeals(household?.fixedMeals ?? []);
         setRatings(saved);
         setStatuses(found?.statuses ?? {});
@@ -360,6 +366,7 @@ function WeekScreen({
   };
   const openSwap = (ids: string[], note = '') => {
     setSwapNote(note);
+    setSwapPlanner(null);
     setSwapError(null);
     setDialog(ids);
   };
@@ -402,6 +409,9 @@ function WeekScreen({
 
   // Swaps the meals of the confirm dialog. The planner fills the freed slots; the week is then reloaded.
   async function runSwap(ids: string[], note: string, guests?: GuestsInput) {
+    // The planner for this swap. The library cannot read a note, so only a Claude swap sends one.
+    const method = swapPlanner ?? planner;
+    setSwapPlanner(null);
     const preview = swapPreview(plan, ids);
     const replaced = preview.closure;
     const entries = [...preview.chosen, ...preview.linked];
@@ -414,7 +424,7 @@ function WeekScreen({
     setSwapping(replaced);
     setProgressModal({ title: swappingTitle(replaced.length), meals: replacedNames, error: null });
     try {
-      const run = () => swapMeals(plan.weekOf, ids, note, (e) => setSwapProgress(progressText(e)), guests);
+      const run = () => swapMeals(plan.weekOf, ids, method === 'claude' ? note : '', (e) => setSwapProgress(progressText(e)), guests, method);
       const result = await track(run(), undefined, { busy: 'Planning…' });
       // The reload makes the List and prep screens show the new plan as well, and the marks the swap left.
       await reloadWeek(result);
@@ -1019,7 +1029,12 @@ function WeekScreen({
           preview={preview}
           note={swapNote}
           onNote={setSwapNote}
-          onCancel={() => setDialog(null)}
+          planner={swapPlanner ?? planner}
+          onPlanner={setSwapPlanner}
+          onCancel={() => {
+            setSwapPlanner(null);
+            setDialog(null);
+          }}
           onConfirm={() => void runSwap(dialog!, swapNote)}
         />
       )}

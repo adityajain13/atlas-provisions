@@ -16,6 +16,7 @@ import { CUISINE_LEVELS, DEFAULT_ON_HAND, defaultCuisines } from './cuisines';
 import { canonicalPostalCode } from './region';
 import { BatchMealSchema, uniqueBatchSlots } from './batch';
 import { DEFAULT_EQUIPMENT } from './equipment';
+import { PlannerMethodSchema } from './method';
 export {
   DAYS,
   SLOTS,
@@ -34,6 +35,7 @@ export {
   type Slot,
 } from './calendar';
 export * from './stores';
+export * from './method';
 export * from './tnt';
 export * from './geo';
 export * from './storeSync';
@@ -197,6 +199,9 @@ export const HouseholdSchema = z.object({
     .array(BatchMealSchema)
     .refine(uniqueBatchSlots, 'Each meal slot can be cooked once only')
     .default([]),
+  // Which planner makes the weeks: 'library' (the recipe library, no Claude credits) or 'claude'. Optional, so a household
+  // stored without it plans from the library (see plannerOf).
+  planner: PlannerMethodSchema.optional(),
   // False while the first-time setup wizard is unfinished. Missing means done, so existing households never see it.
   setupDone: z.boolean().optional(),
 });

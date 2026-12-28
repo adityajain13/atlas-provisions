@@ -25,6 +25,7 @@ import { PhoneAppSection } from './PhoneAppSection';
 import { RecipeLibrarySection } from './RecipeLibrarySection';
 import { RecipeStepsSection } from './RecipeStepsSection';
 import { PrepSection, ScheduleSection } from './ScheduleSection';
+import { PlannerSection } from './PlannerSection';
 import { CookOnceSection } from './CookOnceSection';
 import { SpiceRackSection } from './SpiceRackSection';
 import { StoresSection } from './StoresSection';
@@ -131,6 +132,7 @@ function GroupSections({ group, h, update }: { group: GroupKey; h: Household; up
     case 'food':
       return (
         <>
+          <PlannerSection h={h} update={update} />
           <CuisinesSection h={h} update={update} />
           <DishesSection h={h} update={update} />
           <ItemRulesSection h={h} update={update} />

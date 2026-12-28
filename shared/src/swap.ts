@@ -2,6 +2,7 @@
 // Pure, so the Worker and the web app agree on what a selection replaces.
 import { z } from 'zod';
 import { GuestsSchema } from './mealStatus';
+import { PlannerMethodSchema } from './method';
 import { leftoversFor } from './batch';
 import type { Day, Slot } from './calendar';
 
@@ -17,6 +18,8 @@ export const SwapRequestSchema = z.object({
   note: z.string().trim().max(SWAP_NOTE_MAX, `The note is at most ${SWAP_NOTE_MAX} characters`).optional(),
   // Guests joining the swapped slots. Each one eats the new meals there, and their allergies are kept out of them.
   guests: GuestsSchema.optional(),
+  // This swap's planner; absent means the household's setting. The library cannot read a note, so a note needs Claude.
+  method: PlannerMethodSchema.optional(),
 });
 export type SwapRequest = z.infer<typeof SwapRequestSchema>;
 

@@ -18,7 +18,7 @@ function household(): Household {
   const schedule = Object.fromEntries(
     people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
   );
-  return { ...defaultHousehold(), people, schedule, prepDay: null };
+  return { ...defaultHousehold(), planner: 'claude', people, schedule, prepDay: null };
 }
 
 /** A saved week. The Sunday dinner uses sour cream and jasmine rice; the other meals use nothing. */
@@ -244,7 +244,7 @@ describe('POST /plan clears the marks of the week it plans again', () => {
 
   it('drops the statuses of that week, because its meals are new', async () => {
     const { raw, env, cookies } = await setup([OWNER], { ANTHROPIC_API_KEY: 'test-key' });
-    const hh = await householdWith(raw, env, cookies[OWNER]!, OWNER, { ...defaultHousehold(), people: [{ id: 'ann', name: 'Ann', dietTags: [], allergies: [] }], schedule: {}, prepDay: null });
+    const hh = await householdWith(raw, env, cookies[OWNER]!, OWNER, { ...defaultHousehold(), planner: 'claude', people: [{ id: 'ann', name: 'Ann', dietTags: [], allergies: [] }], schedule: {}, prepDay: null });
     const meals = DAYS.flatMap((d) =>
       SLOTS.map((sl) => ({ id: `${d}-${sl}`, slotId: `${d}-${sl}`, name: `${d} ${sl}`, ingredients: [], activeMinutes: 10, steps: [], tags: [] })),
     );

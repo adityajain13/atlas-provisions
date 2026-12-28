@@ -1,5 +1,5 @@
 // The one-line summary under each group's title on the Household index. Pure: no DOM, no requests.
-import { CUISINES, DAY_LONG, cuisineLevel, type Household, type MembersView } from '@provisions/shared';
+import { CUISINES, DAY_LONG, cuisineLevel, plannerOf, type Household, type MembersView } from '@provisions/shared';
 import { GROUP_KEYS, type GroupKey } from './groups';
 import { cookOnceSummaryParts } from '../../lib/cookOnce';
 
@@ -52,6 +52,7 @@ export function foodSummary(h: Household): string {
   const favourites = often.length > 0 ? `${often.slice(0, FAVOURITES_SHOWN).join(', ')} often` : 'No favourite cuisines';
   const never = h.itemRules.filter((r) => r.rule === 'never').length;
   const parts = [favourites, never === 0 ? 'No never-buy rules' : count(never, 'never-buy rule')];
+  if (plannerOf(h) === 'claude') parts.push('Claude plans');
   if (h.recipeDetail === 'detailed') parts.push('detailed steps');
   return parts.join(SEPARATOR);
 }

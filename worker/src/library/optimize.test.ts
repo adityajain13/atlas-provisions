@@ -292,3 +292,88 @@ describe('cuisine levels', () => {
     expect(b.issues).toEqual(a.issues);
   });
 });
+
+// ---- A swap: the kept meals stay, and the dishes being replaced are not picked again ----
+
+/** A full library plan for the household, the way POST /plan makes it. */
+function fullPlan(h: Household = household()): { frame: WeekFrame; plan: MealPlan } {
+  const frame = frameFor(h);
+  return { frame, plan: planFromLibrary(frame, SEED_RECIPES).plan };
+}
+
+const mealOf = (plan: MealPlan, id: string) => plan.meals.find((m) => m.id === id);
+
+describe('a swap keeps the meals it does not change', () => {
+  it('writes only the cells it is asked to fill, and the other meals come back as they were', () => {
+    const { frame, plan } = fullPlan();
+    const old = mealOf(plan, 'wed-dinner');
+    expect(old).toBeDefined();
+    const kept = plan.meals.filter((m) => m.id !== 'wed-dinner');
+    const fill = frame.cells.filter((c) => c.day === 'wed' && c.slot === 'dinner');
+
+    const result = planFromLibrary(frame, SEED_RECIPES, { kept, fill, replacing: [old!] }).plan;
+
+    expect(result.meals).toHaveLength(plan.meals.length);
+    for (const m of kept) expect(mealOf(result, m.id)).toEqual(m);
+    const fresh = mealOf(result, 'wed-dinner');
+    expect(fresh).toBeDefined();
+    expect(fresh!.recipeId).toBeDefined();
+    expect(fresh!.recipeId).not.toBe(old!.recipeId);
+    expect(fresh!.name).not.toBe(old!.name);
+  });
+
+  it('never picks the dish a swapped meal had, even when the library would choose it again', () => {
+    const { frame, plan } = fullPlan();
+    const old = mealOf(plan, 'mon-lunch');
+    expect(old).toBeDefined();
+    const kept = plan.meals.filter((m) => m.id !== 'mon-lunch');
+    const fill = frame.cells.filter((c) => c.day === 'mon' && c.slot === 'lunch');
+
+    const result = planFromLibrary(frame, SEED_RECIPES, { kept, fill, replacing: [old!] }).plan;
+
+    expect(mealOf(result, 'mon-lunch')?.recipeId).not.toBe(old!.recipeId);
+  });
+
+  it('with nothing to fill, returns the kept meals unchanged', () => {
+    const { plan, frame } = fullPlan();
+    const result = planFromLibrary(frame, SEED_RECIPES, { kept: plan.meals, fill: [] }).plan;
+    expect(result.meals).toEqual(plan.meals);
+  });
+
+  it('holds a guest who joins a swapped seat to the allergies they came with', () => {
+    const h = household();
+    const base = frameFor(h);
+    const withGuest = {
+      ...base,
+      guests: { 'guest-1': { allergies: ['peanut'] } },
+      cells: base.cells.map((c) => (c.day === 'thu' && c.slot === 'dinner' ? { ...c, eaters: [...c.eaters, 'guest-1'] } : c)),
+    };
+    const { plan } = fullPlan(h);
+    const old = mealOf(plan, 'thu-dinner');
+    const kept = plan.meals.filter((m) => m.id !== 'thu-dinner');
+    const fill = withGuest.cells.filter((c) => c.day === 'thu' && c.slot === 'dinner');
+
+    const result = planFromLibrary(withGuest, SEED_RECIPES, { kept, fill, replacing: [old!] }).plan;
+
+    const fresh = mealOf(result, 'thu-dinner')!;
+    expect(fresh.eaters).toContain('guest-1');
+    for (const line of fresh.ingredients) expect(INGREDIENT_BY_ID[line.ingredientId]?.allergens).not.toContain('peanut');
+    expect(result.issues.filter((i) => i.check === 'allergen')).toEqual([]);
+  });
+
+  it('a cook-once dish that is swapped comes back with its leftover days, and a kept one with them', () => {
+    const h = household({ batchMeals: [{ slot: 'dinner', days: ['mon', 'tue'] }] });
+    const { plan } = fullPlan(h);
+    const frame = frameFor(h);
+    const cookOnce = plan.meals.filter((m) => m.slot === 'dinner' && (m.id === 'mon-dinner' || m.id === 'tue-dinner'));
+    expect(cookOnce.map((m) => m.id).sort()).toEqual(['mon-dinner', 'tue-dinner']);
+    const kept = plan.meals.filter((m) => !cookOnce.includes(m));
+    const fill = frame.cells.filter((c) => c.slot === 'dinner' && (c.day === 'mon' || c.day === 'tue'));
+
+    const result = planFromLibrary(frame, SEED_RECIPES, { kept, fill, replacing: cookOnce }).plan;
+
+    expect(mealOf(result, 'tue-dinner')?.usesLeftoversFrom).toBe('mon-dinner');
+    expect(mealOf(result, 'mon-dinner')?.recipeId).not.toBe(cookOnce[0]!.recipeId);
+    expect(errorsOf(result).filter((i) => i.check === 'batch' || i.check === 'leftovers')).toEqual([]);
+  });
+});

@@ -67,7 +67,7 @@ export function withFixedSkipped(request: PlanRequest, cells: { day: Day; slot: 
 }
 
 /** The saved prep steps that serve only kept meals, renumbered. Undefined when none is left. */
-function keptPrep(saved: PrepPlan | undefined, keptIds: ReadonlySet<string>, prepDay: Day): PrepPlan | undefined {
+export function keptPrep(saved: PrepPlan | undefined, keptIds: ReadonlySet<string>, prepDay: Day): PrepPlan | undefined {
   const steps = (saved?.steps ?? []).filter((s) => s.forMeals.length > 0 && s.forMeals.every((id) => keptIds.has(id)));
   if (steps.length === 0) return undefined;
   const numbered: PrepStep[] = steps.map((s, i) => ({ ...s, id: `prep-${i + 1}` }));

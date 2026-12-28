@@ -18,7 +18,7 @@ function household(over: Partial<Household> = {}): Household {
   const schedule = Object.fromEntries(
     people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
   );
-  return { ...defaultHousehold(), people, schedule, prepDay: 'sun', postalCode: POSTAL, ...over };
+  return { ...defaultHousehold(), planner: 'claude', people, schedule, prepDay: 'sun', postalCode: POSTAL, ...over };
 }
 
 interface FlyerSeed {

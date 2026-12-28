@@ -4,6 +4,7 @@ import type { Category, BaseUnit } from './catalog';
 import type { PrepPlan } from './prep';
 import type { EstimateBasis } from './offers';
 import type { WeekStatuses } from './mealStatus';
+import { PlannerMethodSchema, type PlannerMethod } from './method';
 
 // ---- Request ----
 
@@ -31,6 +32,7 @@ export interface PlanRequest {
   cravings: string[];
   overrides: WeekOverride[];
   useItUp: boolean;
+  method?: PlannerMethod; // this request's planner; absent means the household's setting
 }
 
 const WeekOverrideSchema = z.object({
@@ -64,6 +66,7 @@ export const PlanRequestSchema = z.object({
   cravings: z.array(z.string().trim().min(1).max(60)).max(10, 'At most 10 cravings'),
   overrides: z.array(WeekOverrideSchema),
   useItUp: z.boolean(),
+  method: PlannerMethodSchema.optional(),
 });
 
 // ---- Planner output ----
@@ -87,6 +90,7 @@ export interface PlannedMeal {
   steps: string[];
   tags: string[]; // e.g. 'craving'
   cuisine?: string; // a cuisine key from the household's cuisines, for a dinner that has one
+  recipeId?: string; // the library recipe the meal was planned from (set by the recipe library planner); swaps avoid it
 }
 
 export interface ListItem {

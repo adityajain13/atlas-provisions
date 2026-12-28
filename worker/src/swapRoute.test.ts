@@ -20,7 +20,7 @@ function household(over: Partial<Household> = {}): Household {
   const schedule = Object.fromEntries(
     people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
   );
-  return { ...defaultHousehold(), people, schedule, prepDay: null, ...over };
+  return { ...defaultHousehold(), planner: 'claude', people, schedule, prepDay: null, ...over };
 }
 
 /** A saved week for the household: one meal per cell, with a leftover chain Mon dinner -> Tue lunch. */
@@ -213,7 +213,7 @@ describe('POST /plan/:weekOf/swap', () => {
     const capped = await post(`${H}/plan/${WEEK}/swap`, { mealIds: ['wed-dinner'] }, cookie, env);
 
     expect(capped.status).toBe(429);
-    expect(await capped.text()).toBe('This household has used its 1 swap for this month. Resets on December 1, 2026.');
+    expect(await capped.text()).toBe('Claude credits: This household has used its 1 swap for this month. Resets on December 1, 2026.');
     expect(rows(raw, "SELECT count FROM usage WHERE household_id = ? AND kind = 'swap'", hh)).toEqual([{ count: 1 }]);
     const usage = (await (await call(`${H}/usage`, { headers: { cookie } }, env)).json()) as { counts: object; caps: object };
     expect(usage).toMatchObject({ counts: { plan: 0, receipt: 0, prep: 0, swap: 1 } });

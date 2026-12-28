@@ -1,20 +1,26 @@
 import { useEffect, useRef } from 'react';
-import { SWAP_NOTE_MAX } from '@provisions/shared';
+import { SWAP_NOTE_MAX, type PlannerMethod } from '@provisions/shared';
 import { linkedLine, NOTE_CHIPS, swapTitle, withChip, type SwapPreview } from '../lib/swap';
-import { primaryBtn, secondaryBtn } from './ui';
+import { SWAP_NOTES_NEED_CLAUDE, SWAP_USE_CLAUDE, SWAP_USE_LIBRARY } from '../lib/planner';
+import { linkBtn, primaryBtn, secondaryBtn } from './ui';
 import { useScrollLock } from './scrollLock';
 
-// The dialog that confirms a swap: which meals go, what else the leftover links bring in, and an optional note.
+// The dialog that confirms a swap: which meals go, what else the leftover links bring in, and, with Claude, an optional
+// note. The recipe library cannot read a note, so a library swap offers to switch to Claude instead.
 export default function SwapDialog({
   preview,
   note,
   onNote,
+  planner,
+  onPlanner,
   onCancel,
   onConfirm,
 }: {
   preview: SwapPreview;
   note: string;
   onNote: (note: string) => void;
+  planner: PlannerMethod;
+  onPlanner: (planner: PlannerMethod) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -76,30 +82,44 @@ export default function SwapDialog({
           ))}
         </ul>
 
-        <label htmlFor="swap-note" className="mt-5 block text-sm text-muted">
-          Anything to change?
-        </label>
-        <textarea
-          id="swap-note"
-          value={note}
-          maxLength={SWAP_NOTE_MAX}
-          rows={2}
-          placeholder="e.g. quicker, no fish"
-          onChange={(e) => onNote(e.target.value)}
-          className="mt-2 w-full rounded-lg border border-edge bg-field p-3 text-base text-paper placeholder:text-faint focus:border-herb focus:outline-none"
-        />
-        <div className="mt-2 flex flex-wrap gap-2">
-          {NOTE_CHIPS.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => onNote(withChip(note, chip))}
-              className="h-11 rounded-full border border-edge px-3.5 text-sm text-muted hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
-            >
-              {chip}
+        {planner === 'library' ? (
+          <p className="mt-5 text-sm text-muted">
+            {SWAP_NOTES_NEED_CLAUDE}{' '}
+            <button type="button" onClick={() => onPlanner('claude')} className={`${linkBtn} text-left`}>
+              {SWAP_USE_CLAUDE}
             </button>
-          ))}
-        </div>
+          </p>
+        ) : (
+          <>
+            <label htmlFor="swap-note" className="mt-5 block text-sm text-muted">
+              Anything to change? Uses Claude credits.
+            </label>
+            <textarea
+              id="swap-note"
+              value={note}
+              maxLength={SWAP_NOTE_MAX}
+              rows={2}
+              placeholder="e.g. quicker, no fish"
+              onChange={(e) => onNote(e.target.value)}
+              className="mt-2 w-full rounded-lg border border-edge bg-field p-3 text-base text-paper placeholder:text-faint focus:border-herb focus:outline-none"
+            />
+            <div className="mt-2 flex flex-wrap gap-2">
+              {NOTE_CHIPS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => onNote(withChip(note, chip))}
+                  className="h-11 rounded-full border border-edge px-3.5 text-sm text-muted hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => onPlanner('library')} className={`${linkBtn} mt-3 text-left`}>
+              {SWAP_USE_LIBRARY}
+            </button>
+          </>
+        )}
 
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={onCancel} className={secondaryBtn}>

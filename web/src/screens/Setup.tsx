@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Household } from '@provisions/shared';
+import { plannerOf, type Household } from '@provisions/shared';
 import { Logo } from '../components/Logo';
 import { SaveStatus } from '../components/SaveStatus';
 import { Section } from '../components/Section';
 import { HowItWorks } from '../components/HowItWorks';
 import { RecipeDetailControl, recipeDetailLabel } from '../components/RecipeDetailControl';
+import { PlannerControl } from '../components/PlannerControl';
 import { linkBtn, primaryBtn, secondaryBtn } from '../components/ui';
 import { useHouseholdDoc, type HouseholdUpdate } from '../lib/useHouseholdDoc';
 import { SETUP_STEPS, SETUP_STEP_COUNT, canAdvance, clampStep, stepDone } from '../lib/setupSteps';
@@ -317,6 +318,9 @@ function StepBody({
     case 6:
       return (
         <>
+          <Section title="How should meals be planned?" caption="You can change this later on Household.">
+            <PlannerControl value={plannerOf(h)} onChange={(next) => update((prev) => ({ ...prev, planner: next }))} />
+          </Section>
           <CuisinesSection h={h} update={update} />
           <DishesSection h={h} update={update} />
           <ItemRulesSection h={h} update={update} />

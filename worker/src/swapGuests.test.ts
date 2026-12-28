@@ -19,7 +19,7 @@ function household(): Household {
   const schedule = Object.fromEntries(
     people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
   );
-  return { ...defaultHousehold(), people, schedule, prepDay: null };
+  return { ...defaultHousehold(), planner: 'claude', people, schedule, prepDay: null };
 }
 
 /** A saved week: one meal per cell, with the leftover chain Mon dinner -> Tue lunch. */

@@ -149,7 +149,7 @@ function ArtPantry() {
 const CARDS: { title: string; body: string; Art: () => React.ReactElement }[] = [
   {
     title: "Plan around this week's deals",
-    body: 'Pick a week and add a few cravings. Claude builds the meals from local flyers, your stores and your budget.',
+    body: 'Pick a week and add a few cravings. The recipe library builds the meals from local flyers, your stores and your budget. Claude can write them instead.',
     Art: ArtPlan,
   },
   {

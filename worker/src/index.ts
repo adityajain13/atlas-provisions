@@ -47,6 +47,10 @@ import {
   widgetView,
   planStats,
   STATS_WEEKS,
+  plannerOf,
+  PlannerMethodSchema,
+  type PlannerMethod,
+  type SwapRequest,
 } from '@provisions/shared';
 import type { ZodError } from 'zod';
 import flyerFixture from '../fixtures/flyer-sample.json';
@@ -86,9 +90,13 @@ import {
 import { anthropicClient, anthropicPrepClient } from './planner/claude';
 import { enabledStores, notRunSummary, refreshWaitMinutes, runIngest, runScheduledIngest } from './ingest';
 import { attachPrep } from './planner/prep';
-import { runPlanner, type PlanProgress } from './planner/run';
+import { runPlanner, weekFrame, type PlanProgress } from './planner/run';
 import { estimatedPricesIssue, flyerPostal, loadDeals, planInputs } from './planner/inputs';
 import { runSwap } from './planner/swap';
+import { planLibraryWeek } from './library/week';
+import { runLibrarySwap } from './library/swap';
+import { recipesById, withLibraryPrep } from './library/prep';
+import { loadRecipes } from './recipes';
 import { rebuildList, type RelistContext } from './planner/relist';
 import { MAX_RECEIPT_IMAGE_CHARS, parseReceiptImage } from './receipts';
 import { authRoutes, type AuthEnv } from './auth';
@@ -144,7 +152,14 @@ async function overCap(env: Env, householdId: string, kind: UsageKind): Promise<
   if (await householdHasAdmin(env.DB, env, householdId)) return null;
   const today = torontoDate();
   const message = await capMessage(env.DB, householdId, kind, usageCapsFrom(env), usageMonth(today));
-  return message ? new Response(message, { status: 429 }) : null;
+  // The caps count Claude calls only: the recipe library plans, preps and swaps without them.
+  return message ? new Response(`Claude credits: ${message}`, { status: 429 }) : null;
+}
+
+/** The planner a request uses: the method it names, else the household's setting. */
+async function methodFor(env: Env, householdId: string, requested: PlannerMethod | undefined): Promise<PlannerMethod> {
+  if (requested) return requested;
+  return plannerOf(await loadHousehold(env.DB, householdId));
 }
 
 /** Why a week's plan cannot be changed, or null when it can: a Sunday this week or up to WEEKS_AHEAD weeks ahead. */
@@ -218,6 +233,25 @@ async function planWeek(env: Env, apiKey: string, householdId: string, request: 
   return plan;
 }
 
+/**
+ * Plans a week from the recipe library and saves it, the same way planWeek saves a Claude plan. No model is called and
+ * no usage is counted. Progress goes to `emit` as the planner works.
+ */
+async function planWeekFromLibrary(env: Env, householdId: string, request: PlanRequest, emit: Emit): Promise<MealPlan> {
+  const today = torontoDate();
+  const { priceSource, ...inputs } = await planInputs(env.DB, householdId, request, today);
+  const recipes = await loadRecipes(env.DB);
+  emit({ stage: 'writing', attempt: 1 });
+  const plan = planLibraryWeek(weekFrame(inputs), recipes);
+  plan.priceSource = priceSource;
+  const pricesNote = estimatedPricesIssue(priceSource, request.weekOf);
+  if (pricesNote) plan.issues.push(pricesNote);
+  emit({ stage: 'saving' });
+  await savePlan(env.DB, householdId, plan, await loadPlanData(env.DB, householdId, request.weekOf));
+  await clearWeekStatuses(env.DB, householdId, request.weekOf);
+  return plan;
+}
+
 /** What a saved week is priced and checked against now: the loads a swap makes, for the week's Sunday. */
 async function relistContext(env: Env, householdId: string, weekOf: string): Promise<RelistContext> {
   const today = torontoDate();
@@ -262,6 +296,84 @@ async function healStoredList(env: Env, householdId: string, plan: MealPlan, now
     // The error's name only: its message can carry the household's own item names.
     console.error('List rebuild failed', e instanceof Error ? e.name : 'unknown error');
     return plan;
+  }
+}
+
+type AppContext = Context<{ Bindings: Env; Variables: SessionVars }>;
+
+/** The method a prep or swap body names, when it names a valid one. A body that is empty or not JSON names none. */
+async function optionalMethod(req: Request): Promise<PlannerMethod | undefined> {
+  const body: unknown = await req.json().catch(() => null);
+  const raw = body && typeof body === 'object' ? (body as { method?: unknown }).method : undefined;
+  const parsed = PlannerMethodSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Regenerates a saved week's prep from its recipes. No model is called and no usage is counted. */
+async function libraryPrepRoute(c: AppContext, weekOf: string, householdId: string): Promise<Response> {
+  try {
+    const plan = await loadPlan(c.env.DB, householdId, weekOf);
+    if (!plan) return c.text('No plan for this week', 404);
+    const household = await loadHousehold(c.env.DB, householdId);
+    if (!household.prepDay) return c.text('Set a prep day in Household first', 400);
+    // A week planned with Claude has no library recipes to build prep from.
+    if (plan.meals.length > 0 && !plan.meals.some((m) => m.recipeId)) {
+      return c.text('This week has no recipe library meals, so there is no library prep for it. Plan the week again to get it.', 400);
+    }
+    const recipes = await loadRecipes(c.env.DB);
+    const updated = withLibraryPrep(plan, household.prepDay, household.storage, recipesById(recipes));
+    await savePlan(c.env.DB, householdId, updated);
+    return c.json(updated);
+  } catch (e) {
+    return c.text(e instanceof Error ? e.message : 'Prep failed', 500);
+  }
+}
+
+/**
+ * Swaps the chosen meals of a saved week with the recipe library. No model and no usage cap. The selection, the guests and
+ * the saving are the Claude swap's. A note is not read here.
+ */
+async function librarySwapRoute(c: AppContext, weekOf: string, householdId: string, body: SwapRequest): Promise<Response> {
+  let stored: string;
+  let saved: MealPlan;
+  try {
+    const found = await loadPlanData(c.env.DB, householdId, weekOf);
+    if (found === null) return c.text('No plan for this week', 404);
+    stored = found;
+    saved = readStoredPlan(JSON.parse(stored) as MealPlan) as MealPlan;
+  } catch (e) {
+    return c.text(e instanceof Error ? e.message : 'Swap failed', 500);
+  }
+  const known = new Set([...saved.meals.map((m) => m.id), ...saved.fixedMeals.map((f) => f.id)]);
+  const unknown = body.mealIds.find((id) => !known.has(id));
+  if (unknown !== undefined) return c.text(`Unknown meal: ${unknown}`, 400);
+  const guests = body.guests
+    ? { ids: nextGuestIds(saved, body.guests.count), allergies: normalizeAllergies(body.guests.allergies) }
+    : undefined;
+
+  const swapWeek = async (emit: Emit) => {
+    const { priceSource: _priceSource, ...inputs } = await planInputs(c.env.DB, householdId, saved.request, torontoDate());
+    const recipes = await loadRecipes(c.env.DB);
+    emit({ stage: 'writing', attempt: 1 });
+    const result = runLibrarySwap({ ...inputs, plan: saved, mealIds: body.mealIds, guests, recipes });
+    emit({ stage: 'saving' });
+    await savePlan(c.env.DB, householdId, result.plan, stored);
+    // Swapped meals are new: their marks go, as they do for a Claude swap.
+    await clearWeekStatuses(c.env.DB, householdId, weekOf, result.swapped);
+    return result;
+  };
+
+  if (wantsNdjson(c)) {
+    return ndjson(c, async (emit) => {
+      const result = await swapWeek(emit);
+      return { stage: 'done', plan: result.plan, swapped: result.swapped, added: result.added };
+    });
+  }
+  try {
+    const result = await swapWeek(noEmit);
+    return c.json({ ...result.plan, swapped: result.swapped, added: result.added });
+  } catch (e) {
+    return c.text(e instanceof Error ? e.message : 'Swap failed', 500);
   }
 }
 
@@ -312,10 +424,9 @@ app.get(`${API}/deals`, async (c) => {
   return c.json({ matched: matched.length, unmatched, deals });
 });
 
+// Plans the week with the household's planner, or the one this request names. The recipe library needs no key and is not
+// capped; Claude needs ANTHROPIC_API_KEY and counts toward the plan cap.
 app.post(`${API}/plan`, async (c) => {
-  const apiKey = c.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return c.text('Planner not configured: add the ANTHROPIC_API_KEY secret.', 503);
-
   let body: unknown;
   try {
     body = await c.req.json();
@@ -324,10 +435,25 @@ app.post(`${API}/plan`, async (c) => {
   }
   const parsed = PlanRequestSchema.safeParse(body);
   if (!parsed.success) return c.text(formatZod(parsed.error), 400);
-  const request = parsed.data;
+  // The method is not part of the saved request: the plan records the week, not which planner made it.
+  const { method: requested, ...request } = parsed.data;
   if (!isPlannableWeek(request.weekOf, new Date())) return c.text(PLAN_WINDOW_MESSAGE, 400);
 
   const householdId = c.get('householdId');
+  const method = await methodFor(c.env, householdId, requested);
+  if (method === 'library') {
+    if (wantsNdjson(c)) {
+      return ndjson(c, async (emit) => ({ stage: 'done', plan: await planWeekFromLibrary(c.env, householdId, request, emit) }));
+    }
+    try {
+      return c.json(await planWeekFromLibrary(c.env, householdId, request, noEmit));
+    } catch (e) {
+      return c.text(e instanceof Error ? e.message : 'Planner failed', 500);
+    }
+  }
+
+  const apiKey = c.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return c.text('Planner not configured: add the ANTHROPIC_API_KEY secret.', 503);
   const capped = await overCap(c.env, householdId, 'plan');
   if (capped) return capped;
 
@@ -343,12 +469,15 @@ app.post(`${API}/plan`, async (c) => {
 
 // Regenerates only the batch prep for a saved plan, for the household's current prep day (one Haiku call).
 app.post(`${API}/plan/:weekOf/prep`, async (c) => {
-  const apiKey = c.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return c.text('Planner not configured: add the ANTHROPIC_API_KEY secret.', 503);
   const weekOf = c.req.param('weekOf');
   if (!isSundayIso(weekOf)) return c.text('weekOf must be a Sunday (YYYY-MM-DD)', 400);
-
   const householdId = c.get('householdId');
+  const requested = await optionalMethod(c.req.raw);
+  const method = await methodFor(c.env, householdId, requested);
+  if (method === 'library') return libraryPrepRoute(c, weekOf, householdId);
+
+  const apiKey = c.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return c.text('Planner not configured: add the ANTHROPIC_API_KEY secret.', 503);
   const capped = await overCap(c.env, householdId, 'prep');
   if (capped) return capped;
 
@@ -375,8 +504,6 @@ app.post(`${API}/plan/:weekOf/prep`, async (c) => {
 // Swaps the chosen meals of a saved week, and the meals linked to them by leftovers. The rest of the week is kept
 // as it is. Counted as a swap; the plan it replaces is kept for undo.
 app.post(`${API}/plan/:weekOf/swap`, async (c) => {
-  const apiKey = c.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return c.text('Planner not configured: add the ANTHROPIC_API_KEY secret.', 503);
   const weekOf = c.req.param('weekOf');
 
   let body: unknown;
@@ -391,6 +518,11 @@ app.post(`${API}/plan/:weekOf/swap`, async (c) => {
   if (weekError) return c.text(weekError, 400);
 
   const householdId = c.get('householdId');
+  const method = await methodFor(c.env, householdId, parsed.data.method);
+  if (method === 'library') return librarySwapRoute(c, weekOf, householdId, parsed.data);
+
+  const apiKey = c.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return c.text('Planner not configured: add the ANTHROPIC_API_KEY secret.', 503);
   const capped = await overCap(c.env, householdId, 'swap');
   if (capped) return capped;
 

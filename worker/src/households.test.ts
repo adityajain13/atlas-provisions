@@ -21,7 +21,7 @@ function household(over: Partial<Household> = {}): Household {
   const schedule = Object.fromEntries(
     people.map((p) => [p.id, Object.fromEntries(DAYS.map((d) => [d, Object.fromEntries(SLOTS.map((s) => [s, true]))]))]),
   );
-  return { ...defaultHousehold(), people, schedule, prepDay: 'sun', postalCode: 'M5V2T6', ...over };
+  return { ...defaultHousehold(), planner: 'claude', people, schedule, prepDay: 'sun', postalCode: 'M5V2T6', ...over };
 }
 
 const claudeReply = () => {
@@ -455,7 +455,7 @@ describe('monthly caps', () => {
     expect((await send('POST', '/plan', planReq, cookies[OWNER]!, env)).status).toBe(200);
     const again = await send('POST', '/plan', planReq, cookies[OWNER]!, env);
     expect(again.status).toBe(429);
-    expect(await again.text()).toBe('This household has used its 1 plan for this month. Resets on December 1, 2026.');
+    expect(await again.text()).toBe('Claude credits: This household has used its 1 plan for this month. Resets on December 1, 2026.');
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     expect((await send('POST', '/plan', planReq, cookies[PARTNER]!, env)).status).toBe(200);
@@ -474,9 +474,10 @@ describe('monthly caps', () => {
 
     const receipt = await send('POST', '/receipts/parse', { image: 'abc' }, cookies[OWNER]!, env);
     expect(receipt.status).toBe(429);
-    expect(await receipt.text()).toBe('This household has used its 0 receipt scans for this month. Resets on December 1, 2026.');
+    expect(await receipt.text()).toBe('Claude credits: This household has used its 0 receipt scans for this month. Resets on December 1, 2026.');
 
-    const prep = await bare('POST', '/plan/2026-11-01/prep', cookies[OWNER]!, env);
+    // The household plans from the recipe library by default, so the Claude prep is asked for by name.
+    const prep = await send('POST', '/plan/2026-11-01/prep', { method: 'claude' }, cookies[OWNER]!, env);
     expect(prep.status).toBe(429);
     expect(fetchMock).not.toHaveBeenCalled();
   });
