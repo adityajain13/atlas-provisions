@@ -10,8 +10,9 @@ Works with Canadian postal codes and US ZIP codes. A US ZIP gets flyer deals and
 
 ## What it does
 
-- **Plans a week** (Sunday to Saturday) with one Claude call that returns the meals plus a batch-prep list. The code checks the plan against the budget, allergies, never-buy items, time caps and cravings, and sends it back for a fix if anything fails (up to 3 tries).
-- **Prices it from real flyers** pulled from Flipp for your postal code, plus regular shelf prices from Loblaw-family store sites and T&T (through a browser extension).
+- **Plans a week** (Sunday to Saturday) from a library of recipes. The planner picks dishes that fit the budget, allergies, never-buy items, time caps, cravings and the season, and checks the result against the same rules. It is fast and makes no AI call.
+- **Claude as an optional planner.** A household can choose Claude instead. Claude writes the week and a batch-prep list, and the same checks run on its plan, which gets a fix request if something fails (up to 3 tries).
+- **Prices it from real flyers** for your postal code, plus shelf prices from the stores you shop at.
 - **Shopping list** grouped by store, rounded up to whole packs, with what's already in the pantry taken off.
 - **Pantry** with use-by dates; the planner can lean on things about to expire.
 - **Receipt scanning** to log prices and stock the pantry.
@@ -30,17 +31,16 @@ Works with Canadian postal codes and US ZIP codes. A US ZIP gets flyer deals and
 
 ## Stack
 
-React + Vite + Tailwind on the front, a Hono app on Cloudflare Workers with D1 behind it, and a `shared/` package (types, zod schemas, the matching, scoring and validation logic) used by both. Claude does the planning and receipt reading; everything numeric (costs, quantities, checks) is done in code.
+React + Vite + Tailwind on the front, a Hono app on Cloudflare Workers with D1 behind it, and a `shared/` package (types, zod schemas, the matching, scoring and validation logic) used by both. The recipe-library planner is code. Claude reads receipts and can plan a week when a household picks it. Everything numeric (costs, quantities, checks) is done in code.
 
-## Run it locally
+## Tests
 
 ```sh
-npm install
 npm test            # vitest across shared/, worker/ and web/src/lib
 npm run typecheck
 ```
 
-The tests cover the matching, scoring and plan checks without any setup. Running the full app needs a Worker, a database and API keys.
+The tests cover the planner, the flyer matching, the scoring and the plan checks.
 
 ## Layout
 

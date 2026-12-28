@@ -15,12 +15,16 @@ import {
   cravingQuotas,
   cuisineLevel,
   estimateBasisFor,
+  isSubstantialProtein,
+  monthOfWeek,
   MAX_DINNERS_PER_CUISINE,
   featuredIdsOf,
   isVegetarian,
   leftoverLink,
   nameHasWord,
   recipeAllergens,
+  seasonStatus,
+  seasonsApply,
   type BatchPlan,
   type CuisineLevel,
   type Day,
@@ -51,6 +55,8 @@ export const WEIGHTS = {
   favourite: 2, // a meal the household rated as a favourite (a bonus, so subtracted)
   avoid: 8, // a meal the household recently disliked
   useItUp: 1.5, // each due-soon pantry item a plan uses (a bonus, so subtracted)
+  offSeason: 4, // each meal that the validator's season warning would name: out-of-season or imported produce, not on a deal (only when the household prefers in-season food)
+  lowProtein: 8, // each cooked lunch or dinner with no substantial protein: the validator's balance warning (an error-level rule is weighted above this)
 } as const;
 
 /** Active minutes of a leftover meal, as the planner prompt asks for. */
@@ -103,6 +109,7 @@ interface Ctx {
   pack: (id: string) => { packQty: number; packPrice: number } | undefined; // a priced pack, for pack-rounded costs
   replacedIds: Set<string>; // library recipe ids the meals being swapped out had: not picked again
   replacedNames: Set<string>; // lowercase names of those meals
+  onDeal: Set<string>; // ingredient ids on a flyer deal this week: exempt from the season warning, as the validator exempts them
   weekOf: string;
 }
 
@@ -239,6 +246,8 @@ interface Option {
   favourite: boolean;
   avoided: boolean;
   dueUsed: string[]; // due-soon ingredients it uses
+  offSeason: number; // meals it writes that the validator's season warning would name (see warningMeals)
+  lowProtein: number; // lunches and dinners it writes with no substantial protein (see warningMeals)
   tie: number; // hash of the week, the cells and the recipe: the only tie-break
 }
 
@@ -266,6 +275,25 @@ function cravingMatch(recipe: Recipe, cravings: string[]): boolean {
     if (featured.size > 0) return recipe.ingredients.some((l) => l.role !== 'optional' && featured.has(l.ingredientId));
     return nameHasWord(recipe.name, c) || recipe.tags.some((t) => LOWER(t) === LOWER(c));
   });
+}
+
+/**
+ * The validator's season and protein warnings for the meals an option writes, counted per meal. A meal is offSeason when
+ * the season warning would name one of its ingredients: produce out of season or imported, not on a deal this week, and
+ * only when the household prefers in-season food (seasonsApply). A meal is lowProtein when it is a cooked lunch or
+ * dinner with no substantial protein: the same scope as the validator's balance check (leftovers and breakfasts are out).
+ */
+function warningMeals(meals: readonly PlannedMeal[], ctx: Ctx): { offSeason: number; lowProtein: number } {
+  const seasons = seasonsApply(ctx.household);
+  const month = monthOfWeek(ctx.weekOf);
+  let offSeason = 0;
+  let lowProtein = 0;
+  for (const meal of meals) {
+    if (seasons && meal.ingredients.some((i) => seasonStatus(i.ingredientId, month) !== undefined && !ctx.onDeal.has(i.ingredientId))) offSeason++;
+    const cooked = meal.slot !== 'breakfast' && meal.usesLeftoversFrom === undefined && meal.ingredients.length > 0;
+    if (cooked && !meal.ingredients.some((i) => isSubstantialProtein(i.ingredientId))) lowProtein++;
+  }
+  return { offSeason, lowProtein };
 }
 
 function makeOption(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: BatchPlan | undefined): Option {
@@ -318,6 +346,7 @@ function makeOption(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: BatchPla
     ),
   ];
   const firstProtein = lines.map((l) => INGREDIENT_BY_ID[l.ingredientId]?.protein).find((p) => p !== undefined) as string | undefined;
+  const warn = warningMeals(meals, ctx);
   return {
     recipe,
     cookDay: cook.day,
@@ -333,6 +362,8 @@ function makeOption(recipe: Recipe, cells: SlotCell[], ctx: Ctx, batch: BatchPla
     favourite: ctx.favouriteNames.has(LOWER(recipe.name)),
     avoided: ctx.avoidNames.has(LOWER(recipe.name)),
     dueUsed: [...new Set(due)],
+    offSeason: warn.offSeason,
+    lowProtein: warn.lowProtein,
     tie: fnv1a(`${ctx.weekOf}|${cells.map((c) => `${c.day}-${c.slot}`).join(',')}|${recipe.id}`),
   };
 }
@@ -435,6 +466,7 @@ function makeScorer(
       if (opt.craving) total -= WEIGHTS.craving;
       if (opt.favourite) total -= WEIGHTS.favourite;
       if (opt.avoided) total += WEIGHTS.avoid;
+      total += WEIGHTS.offSeason * opt.offSeason + WEIGHTS.lowProtein * opt.lowProtein;
       const n = uses.get(opt.recipe.id) ?? 0;
       if (n >= 1) total += WEIGHTS.repeat;
       uses.set(opt.recipe.id, n + 1);
@@ -530,6 +562,7 @@ function keptOption(group: readonly PlannedMeal[], ctx: Ctx, recipe: Recipe | un
   const mainProteins = [...new Set(mainIds.flatMap((id) => (proteinOf(id) ? [proteinOf(id)!] : [])))];
   const firstProtein = ids.map(proteinOf).find((p) => p !== undefined);
   const featured = cook.slot === 'dinner' ? ctx.ingredientCravings.filter((c) => ids.some((id) => c.ids.has(id))).map((c) => c.name) : [];
+  const warn = warningMeals(group, ctx);
   return {
     recipe: recipe ?? { id: cook.recipeId ?? `plan:${cook.name}`, name: cook.name },
     cookDay: cook.day,
@@ -545,6 +578,8 @@ function keptOption(group: readonly PlannedMeal[], ctx: Ctx, recipe: Recipe | un
     favourite: ctx.favouriteNames.has(LOWER(cook.name)),
     avoided: ctx.avoidNames.has(LOWER(cook.name)),
     dueUsed: ids.filter((id) => ctx.dueSoon.has(id)),
+    offSeason: warn.offSeason,
+    lowProtein: warn.lowProtein,
     tie: 0,
   };
 }
@@ -621,6 +656,7 @@ export function planFromLibrary(frame: WeekFrame, recipes: Recipe[], opts: Libra
     pack: (id) => packOf.get(id),
     replacedIds: new Set((opts.replacing ?? []).flatMap((m) => (m.recipeId ? [m.recipeId] : []))),
     replacedNames: new Set((opts.replacing ?? []).map((m) => LOWER(m.name))),
+    onDeal: new Set(frame.available.filter((a) => a.source === 'deal').map((a) => a.id)),
     weekOf: request.weekOf,
   };
   const recipeById = new Map(recipes.map((r) => [r.id, r] as const));

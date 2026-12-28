@@ -1067,7 +1067,7 @@ function checkSeason(plan: MealPlan, ctx: ValidateContext): ValidationIssue[] {
 const MEAT_PROTEINS: ReadonlySet<string> = new Set(['chicken', 'beef', 'pork', 'turkey', 'fish', 'seafood']);
 
 /** A protein that makes a meal substantial: meat, fish, eggs, tofu, legumes, and paneer. Yogurt and cheese do not count. */
-function isSubstantialProtein(id: string): boolean {
+export function isSubstantialProtein(id: string): boolean {
   const c = INGREDIENT_BY_ID[id];
   if (!c) return false;
   if (id === 'paneer') return true;

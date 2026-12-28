@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CUISINES, INGREDIENT_BY_ID, defaultHousehold, validate, type Household, type MealPlan, type PlanRequest, type PlannedMeal, type Recipe } from '@provisions/shared';
 import { SEED_RECIPES } from '@provisions/shared/src/recipes/seed';
 import { validationContext, weekFrame, type WeekFrame } from '../planner/run';
-import { planFromLibrary } from './optimize';
+import { WEIGHTS, planFromLibrary } from './optimize';
 
 const OWNED = ['Oven', 'Stovetop', 'Microwave', 'Blender', 'Air fryer', 'Instant Pot', 'Rice cooker', 'Food processor', 'Slow cooker'];
 const REQUEST: PlanRequest = { weekOf: '2027-01-03', budget: 150, cravings: [], overrides: [], useItUp: false };
@@ -375,5 +375,63 @@ describe('a swap keeps the meals it does not change', () => {
     expect(mealOf(result, 'tue-dinner')?.usesLeftoversFrom).toBe('mon-dinner');
     expect(mealOf(result, 'mon-dinner')?.recipeId).not.toBe(cookOnce[0]!.recipeId);
     expect(errorsOf(result).filter((i) => i.check === 'batch' || i.check === 'leftovers')).toEqual([]);
+  });
+});
+
+// ---- The validator's season and protein warnings are scored, so a week that would be warned about costs more ----
+
+describe('the season and protein warnings are scored', () => {
+  /** A one-dinner library recipe on a plain template, with the given ingredient lines and no equipment. */
+  const dinner = (id: string, name: string, ingredients: Recipe['ingredients']): Recipe => ({
+    ...recipeNamed('Yogurt and berry bowl'),
+    id,
+    name,
+    cuisine: 'basic',
+    slots: ['dinner'],
+    ingredients,
+    equipment: [],
+    activeMinutes: 20,
+    totalMinutes: 30,
+    cookOnce: false,
+    tags: [],
+  });
+  /** The frame with only Monday's dinner, so the planner's one choice is that dinner. */
+  const oneDinner = (h: Household = household()): WeekFrame => {
+    const frame = frameFor(h);
+    return { ...frame, cells: frame.cells.filter((c) => c.slot === 'dinner' && c.day === 'mon') };
+  };
+  const planOf = (recipes: Recipe[], h?: Household) => planFromLibrary(oneDinner(h), recipes).plan;
+
+  it('plans the dinner with substantial protein over one without, when they cost about the same', () => {
+    // Rice and broccoli in both. Firm tofu is substantial protein; cheddar is dairy, which the protein rule does not count.
+    const rice = { ingredientId: 'basmati-rice', qtyPerServing: 0.08, role: 'side' as const };
+    const broccoli = { ingredientId: 'broccoli', qtyPerServing: 0.1, role: 'side' as const };
+    const tofuRice = dinner('tofu-rice', 'Tofu and broccoli rice', [rice, { ingredientId: 'tofu-firm', qtyPerServing: 0.1, role: 'main' }, broccoli]);
+    const cheeseRice = dinner('cheese-rice', 'Cheese and broccoli rice', [rice, { ingredientId: 'cheddar', qtyPerServing: 0.03, role: 'main' }, broccoli]);
+    // The protein-poor dinner is no dearer, so only the penalty can make the protein-rich one win.
+    expect(planOf([cheeseRice]).totalCost).toBeLessThanOrEqual(planOf([tofuRice]).totalCost);
+    expect(planOf([tofuRice]).totalCost - planOf([cheeseRice]).totalCost).toBeLessThan(WEIGHTS.lowProtein);
+
+    const { plan } = planFromLibrary(oneDinner(), [cheeseRice, tofuRice]);
+    expect(plan.meals.map((m) => m.name)).toEqual(['Tofu and broccoli rice']);
+  });
+
+  it('plans the in-season vegetable over an out-of-season one, when the out-of-season one is the cheaper', () => {
+    // Zucchini is out of season in January (season months 7-9) and cheaper per kilo than broccoli, which has no season.
+    const chicken = { ingredientId: 'chicken-thigh-boneless', qtyPerServing: 0.15, role: 'main' as const };
+    const zucchiniDinner = dinner('chicken-zucchini', 'Chicken and zucchini', [chicken, { ingredientId: 'zucchini', qtyPerServing: 0.15, role: 'side' }]);
+    const broccoliDinner = dinner('chicken-broccoli', 'Chicken and broccoli', [chicken, { ingredientId: 'broccoli', qtyPerServing: 0.15, role: 'side' }]);
+    expect(planOf([zucchiniDinner]).totalCost).toBeLessThanOrEqual(planOf([broccoliDinner]).totalCost);
+
+    const { plan } = planFromLibrary(oneDinner(), [zucchiniDinner, broccoliDinner]);
+    expect(plan.meals.map((m) => m.name)).toEqual(['Chicken and broccoli']);
+  });
+
+  it('does not penalise out-of-season produce when the household does not prefer in-season food', () => {
+    const chicken = { ingredientId: 'chicken-thigh-boneless', qtyPerServing: 0.15, role: 'main' as const };
+    const zucchiniDinner = dinner('chicken-zucchini', 'Chicken and zucchini', [chicken, { ingredientId: 'zucchini', qtyPerServing: 0.15, role: 'side' }]);
+    const broccoliDinner = dinner('chicken-broccoli', 'Chicken and broccoli', [chicken, { ingredientId: 'broccoli', qtyPerServing: 0.15, role: 'side' }]);
+    const { plan } = planFromLibrary(oneDinner(household({ preferSeasonal: false })), [zucchiniDinner, broccoliDinner]);
+    expect(plan.meals.map((m) => m.name)).toEqual(['Chicken and zucchini']);
   });
 });
