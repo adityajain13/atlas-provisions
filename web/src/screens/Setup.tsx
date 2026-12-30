@@ -124,7 +124,7 @@ export default function Setup() {
       <div className="mx-auto w-full max-w-[720px] flex-1 px-4 pb-6">
         <header className="flex items-center justify-between gap-4 pt-6 lg:pt-10">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Logo size={20} className="shrink-0 text-herb" />
+            <Logo size={20} className="shrink-0" />
             <span className="truncate text-xs uppercase tracking-wider text-muted">
               <span className="sm:hidden">Setup</span>
               <span className="hidden sm:inline">Set up your household</span>

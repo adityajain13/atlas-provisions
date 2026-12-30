@@ -14,11 +14,11 @@ type HeaderProps = {
   desktopBrand?: boolean;
 };
 
-/** The bowl mark and the wordmark. Shown in the phone header and in the desktop sidebar. */
+/** The placemat mark and the wordmark. Shown in the phone header and in the desktop sidebar. */
 export function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <Logo size={20} className="shrink-0 text-herb" />
+      <Logo size={20} className="shrink-0" />
       <span className="text-xs uppercase tracking-wider text-muted">Atlas Provisions</span>
     </div>
   );

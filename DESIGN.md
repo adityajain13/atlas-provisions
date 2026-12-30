@@ -238,8 +238,10 @@ and the "Motion" section of `web/src/index.css`.
 
 These are in Atlas Provisions and not in Atlas Finances.
 
-- **Bowl mark:** the logo is a bowl with steam, a stroke icon in `web/src/components/Logo.tsx`. It takes the current text
-  colour, so it is herb in the header and the sidebar.
+- **Placemat mark:** the logo is the app icon without its dark ground or fringe: the globe as a dinner plate, a
+  walnut-handled knife and fork, on moss linen. It is drawn in its own colours (`web/src/assets/logo-mark.svg`, shown by
+  `web/src/components/Logo.tsx`), so the text colour around it does not matter. It is about one and a half times as wide
+  as it is tall.
 - **Week grid cells:** a meal is a button that fills the cell. Its state shows in its outline and fill:
   - A planned meal is surface. A leftover meal is transparent with an edge outline, and its link line says where it
     comes from (herb light, or warn light with "(skipped)" when that meal was skipped).
